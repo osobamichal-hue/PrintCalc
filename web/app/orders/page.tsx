@@ -7,6 +7,8 @@ import { CustomerSelect } from "@/components/CustomerSelect";
 import { SourcePickDialog } from "@/components/SourcePickDialog";
 import { SplitButton } from "@/components/SplitButton";
 import { StatusChip } from "@/components/StatusChip";
+import { DocumentBoard, formatMaterial } from "@/components/DocumentBoard";
+import { FilterChips, ViewSwitch } from "@/components/ui/FilterBar";
 import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBanner } from "@/components/ui/StatusBanner";
@@ -28,6 +30,10 @@ type OrderRow = {
   dueDate: string | null;
   printerId: number | null;
   scheduledStart: string | null;
+  printerName?: string | null;
+  materialLabel?: string | null;
+  materialGrams?: number | null;
+  progressPercent?: number | null;
 };
 
 type QuotePick = { id: number; number: string; title: string; customerId: number; totalAmount: number };
@@ -51,6 +57,7 @@ export default function OrdersPage() {
   const [blankCustomer, setBlankCustomer] = useState<number | "">("");
   const [msg, setMsg] = useState<string | null>(null);
   const [view, setView] = useState<"board" | "list" | "calendar">("board");
+  const [filter, setFilter] = useState("all");
   const [jobs, setJobs] = useState<ScheduleJob[]>([]);
 
   const load = useCallback(async () => {
@@ -125,6 +132,15 @@ export default function OrdersPage() {
         title="Zakázky"
         description={`${items.filter((row) => row.status !== "Completed" && row.status !== "Cancelled").length} aktivních`}
       >
+        <ViewSwitch
+          value={view}
+          onChange={setView}
+          options={[
+            { id: "board", label: "Nástěnka" },
+            { id: "list", label: "Seznam" },
+            { id: "calendar", label: "Kalendář" },
+          ]}
+        />
         <SplitButton
           label="Nová zakázka"
           onClick={() => {
@@ -146,57 +162,35 @@ export default function OrdersPage() {
 
       {msg && !blankOpen && !pickOpen && <StatusBanner message={msg} />}
 
-      <div className="flex gap-2">
-        <button type="button" onClick={() => setView("board")} className={view === "board" ? btnPrimary : btnSecondary}>
-          Nástěnka
-        </button>
-        <button type="button" onClick={() => setView("list")} className={view === "list" ? btnPrimary : btnSecondary}>
-          Seznam
-        </button>
-        <button type="button" onClick={() => setView("calendar")} className={view === "calendar" ? btnPrimary : btnSecondary}>
-          Kalendář
-        </button>
-      </div>
+      <FilterChips
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { id: "all", label: "Všechny" },
+          { id: "week", label: "Tento týden" },
+          { id: "overdue", label: "Po termínu" },
+        ]}
+      />
 
       {view === "calendar" ? (
         <PrintCalendar jobs={jobs} />
       ) : view === "board" ? (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          {(["Draft", "Confirmed", "InProduction", "Completed"] as const).map((status) => {
-            const rows = items.filter((order) => order.status === status);
-            return (
-              <section key={status} className="min-w-0">
-                <h2 className="mb-2 flex items-center justify-between text-sm font-medium text-ink">
-                  {ORDER_STATUS[status]}
-                  <span className="text-xs text-muted">{rows.length}</span>
-                </h2>
-                <div className="space-y-2">
-                  {rows.length === 0 && <p className="text-xs text-muted">Žádná</p>}
-                  {rows.map((order) => (
-                    <Link
-                      key={order.id}
-                      href={`/orders/${order.id}`}
-                      className={`${cardClass} block p-3 [content-visibility:auto] transition-colors duration-150 hover:border-accent`}
-                    >
-                      <div className="font-display text-sm font-semibold text-ink">{documentHeading("order", order.number)}</div>
-                      <div className="mt-1 text-sm text-ink">{order.title}</div>
-                      {order.dueDate && (
-                        <div className={`mt-1 text-xs ${new Date(order.dueDate) < new Date() ? "text-accent-text" : "text-muted"}`}>
-                          {new Date(order.dueDate) < new Date() ? "Po termínu " : "do "}
-                          {new Date(order.dueDate).toLocaleDateString("cs-CZ")}
-                        </div>
-                      )}
-                      <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted">
-                        <span className="truncate">{order.customerName}</span>
-                        <span className="font-display tabular-nums text-ink">{order.totalAmount} Kč</span>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              </section>
-            );
-          })}
-        </div>
+        <>
+          <DocumentBoard
+            columns={[
+              { key: "Draft", label: ORDER_STATUS.Draft },
+              { key: "Confirmed", label: ORDER_STATUS.Confirmed },
+              { key: "InProduction", label: ORDER_STATUS.InProduction },
+              { key: "Completed", label: ORDER_STATUS.Completed },
+            ]}
+            items={visibleOrders(items, filter)}
+            status={(order) => order.status}
+            renderCard={(order) => <OrderCard order={order} />}
+          />
+          {items.some((order) => order.status === "Cancelled") && (
+            <p className="text-xs text-muted">Zrušené zakázky jsou v seznamu.</p>
+          )}
+        </>
       ) : (
       <div className={tableWrap}>
         <table className="w-full text-left text-sm">
@@ -211,14 +205,14 @@ export default function OrdersPage() {
             </tr>
           </thead>
           <tbody className={tableBody}>
-            {items.length === 0 ? (
+            {visibleOrders(items, filter).length === 0 ? (
               <tr>
                 <td colSpan={6} className="px-3 py-8 text-center text-muted">
                   Žádné zakázky.
                 </td>
               </tr>
             ) : (
-              items.map((order) => (
+              visibleOrders(items, filter).map((order) => (
                 <tr key={order.id} className="hover:bg-[var(--row-hover)]">
                   <td className="px-3 py-2 font-mono text-muted">{documentHeading("order", order.number)}</td>
                   <td className="px-3 py-2 text-ink">{order.title}</td>
@@ -291,6 +285,58 @@ export default function OrdersPage() {
         onConfirm={(ids, detailed) => void createFromQuotes(ids, detailed)}
       />
     </div>
+  );
+}
+
+function visibleOrders(items: OrderRow[], filter: string) {
+  const now = new Date();
+  return items.filter((order) => {
+    if (filter === "all") return true;
+    if (!order.dueDate) return false;
+    const due = new Date(order.dueDate);
+    if (filter === "overdue") return due < now && order.status !== "Completed" && order.status !== "Cancelled";
+    const start = new Date(now);
+    const day = (start.getDay() + 6) % 7;
+    start.setHours(0, 0, 0, 0);
+    start.setDate(start.getDate() - day);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 7);
+    return due >= start && due < end;
+  });
+}
+
+function OrderCard({ order }: { order: OrderRow }) {
+  const late = order.dueDate != null && new Date(order.dueDate) < new Date() && order.status !== "Completed" && order.status !== "Cancelled";
+  const material = formatMaterial(order.materialGrams);
+  return (
+    <Link href={`/orders/${order.id}`} className={`${cardClass} block p-3 transition-colors duration-150 hover:border-accent`}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="font-display text-sm font-semibold text-ink">{documentHeading("order", order.number)}</div>
+        {late && <span className="rounded-full bg-wash px-2 py-0.5 text-[11px] text-accent-text">Po termínu</span>}
+      </div>
+      <div className="mt-1 text-sm text-ink">{order.title}</div>
+      <div className="mt-1 truncate text-xs text-muted">{order.customerName}</div>
+      {(order.materialLabel || material) && (
+        <div className="mt-2 text-xs text-muted">
+          {order.materialLabel}
+          {order.materialLabel && material ? " · " : ""}
+          {material}
+        </div>
+      )}
+      {order.printerName && <div className="mt-1 text-xs text-muted">{order.printerName}</div>}
+      {order.dueDate && !late && (
+        <div className="mt-1 text-xs text-muted">do {new Date(order.dueDate).toLocaleDateString("cs-CZ")}</div>
+      )}
+      {order.progressPercent != null && (
+        <div className="mt-2">
+          <div className="h-1.5 overflow-hidden rounded-full bg-line">
+            <div className="h-full bg-accent" style={{ width: `${order.progressPercent}%` }} />
+          </div>
+          <div className="mt-1 text-[11px] text-muted">{order.progressPercent} %</div>
+        </div>
+      )}
+      <div className="mt-2 text-right font-display text-sm tabular-nums text-ink">{order.totalAmount} Kč</div>
+    </Link>
   );
 }
 

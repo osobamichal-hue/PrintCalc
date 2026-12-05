@@ -51,7 +51,7 @@ public static class MapStatisticsEndpoints
                 .ToListAsync(ct);
 
             var calcLookup = await db.Calculations.AsNoTracking()
-                .Select(c => new { c.Id, c.Subtotal, c.TotalWithMargin })
+                .Select(c => new { c.Id, c.Subtotal, c.TotalWithMargin, c.PrinterId })
                 .ToDictionaryAsync(c => c.Id, ct);
 
             var printers = await db.Printers.AsNoTracking()
@@ -119,11 +119,22 @@ public static class MapStatisticsEndpoints
             {
                 var qVal = quotes.Where(q => q.IssueDate.Year == m.Year && q.IssueDate.Month == m.Month).Sum(q => q.TotalAmount);
                 var oVal = orders.Where(o => o.CreatedAt.Year == m.Year && o.CreatedAt.Month == m.Month).Sum(o => o.TotalAmount);
-                var iVal = invoices.Where(i => i.IssueDate.Year == m.Year && i.IssueDate.Month == m.Month && i.Status != InvoiceStatus.Cancelled).Sum(i => i.TotalAmount);
+                var monthInvoices = invoices.Where(i => i.IssueDate.Year == m.Year && i.IssueDate.Month == m.Month && i.Status != InvoiceStatus.Cancelled).ToList();
+                var iVal = monthInvoices.Sum(i => i.TotalAmount);
                 var paid = invoices.Where(i => i.IssueDate.Year == m.Year && i.IssueDate.Month == m.Month && i.Status == InvoiceStatus.Paid)
                     .Sum(i => i.PaidAmount > 0 ? i.PaidAmount : i.TotalAmount);
-                var cost = calcs.Where(c => c.CreatedAt.Year == m.Year && c.CreatedAt.Month == m.Month).Sum(c => c.Subtotal);
-                var revenue = calcs.Where(c => c.CreatedAt.Year == m.Year && c.CreatedAt.Month == m.Month).Sum(c => c.TotalWithMargin);
+                decimal cost = 0;
+                foreach (var inv in monthInvoices)
+                {
+                    foreach (var line in inv.Lines)
+                    {
+                        if (line.SourceCalculationId is { } calcId && calcLookup.TryGetValue(calcId, out var calc))
+                        {
+                            var ratio = calc.TotalWithMargin > 0 ? line.LineTotal / calc.TotalWithMargin : 1m;
+                            cost += calc.Subtotal * ratio;
+                        }
+                    }
+                }
                 return new MonthlyTrendDto(
                     $"{m.Month:D2}/{m.Year}",
                     qVal,
@@ -131,8 +142,8 @@ public static class MapStatisticsEndpoints
                     iVal,
                     paid,
                     cost,
-                    revenue,
-                    revenue - cost
+                    iVal,
+                    iVal - cost
                 );
             }).ToList();
 
@@ -174,18 +185,42 @@ public static class MapStatisticsEndpoints
                 .Take(8)
                 .ToList();
 
-            // --- Printer utilization ---
-            var printerStats = calcs
+            // --- Printer utilization: hours from calculations, money from invoiced lines ---
+            var revenueByPrinter = new Dictionary<int, decimal>();
+            foreach (var inv in invoices.Where(i => i.Status != InvoiceStatus.Cancelled))
+            {
+                foreach (var line in inv.Lines)
+                {
+                    if (line.SourceCalculationId is { } calcId
+                        && calcLookup.TryGetValue(calcId, out var calc)
+                        && calc.PrinterId is int printerId)
+                    {
+                        revenueByPrinter[printerId] = revenueByPrinter.GetValueOrDefault(printerId) + line.LineTotal;
+                    }
+                }
+            }
+
+            var hoursByPrinter = calcs
                 .Where(c => c.PrinterId is not null)
                 .GroupBy(c => c.PrinterId!.Value)
-                .Select(g => new PrinterStatDto(
-                    g.Key,
-                    printers.GetValueOrDefault(g.Key, $"#{g.Key}"),
-                    g.Sum(c => c.PrintHours * c.PrintRuns),
-                    g.Sum(c => c.TotalWithMargin),
-                    g.Count()
-                ))
+                .ToDictionary(g => g.Key, g => g.ToList());
+
+            var printerStats = hoursByPrinter.Keys
+                .Concat(revenueByPrinter.Keys)
+                .Distinct()
+                .Select(id =>
+                {
+                    var rows = hoursByPrinter.GetValueOrDefault(id);
+                    return new PrinterStatDto(
+                        id,
+                        printers.GetValueOrDefault(id, $"#{id}"),
+                        rows?.Sum(c => c.PrintHours * c.PrintRuns) ?? 0,
+                        revenueByPrinter.GetValueOrDefault(id),
+                        rows?.Count ?? 0
+                    );
+                })
                 .OrderByDescending(p => p.PrintHours)
+                .ThenByDescending(p => p.Revenue)
                 .ToList();
 
             // --- Status distributions ---

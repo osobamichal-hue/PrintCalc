@@ -283,17 +283,30 @@ export default function StatisticsPage() {
       {msg && <StatusBanner message={msg} variant="error" />}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard label="Zisk z kalkulací" value={fmtKc(o.calculationsProfit)} sub={`marže Ø ${o.averageMarginPercent} %`} />
-        <KpiCard label="Náklady / tržby" value={fmtKc(o.calculationsCost)} sub={`tržby ${fmt(o.calculationsRevenue)} Kč`} />
-        <KpiCard label="Fakturováno" value={fmtKc(o.invoicedValue)} sub={`zaplaceno ${fmt(o.paidValue)} Kč`} />
-        <KpiCard label="Odhad. zisk z FA" value={fmtKc(o.invoicedEstimatedProfit)} sub={`náklady ${fmt(o.invoicedEstimatedCost)} Kč`} />
+        <KpiCard label="Tržby" value={fmtKc(o.invoicedValue)} sub={`zaplaceno ${fmt(o.paidValue)} Kč`} />
+        <KpiCard label="Náklady k fakturám" value={fmtKc(o.invoicedEstimatedCost)} sub="jen z navázané kalkulace" />
+        <KpiCard
+          label="Zisk z faktur"
+          value={fmtKc(o.invoicedEstimatedProfit)}
+          sub={`${o.invoicesCount} ${o.invoicesCount === 1 ? "faktura" : o.invoicesCount >= 2 && o.invoicesCount <= 4 ? "faktury" : "faktur"}`}
+        />
+        <KpiCard label="Zaplaceno" value={fmtKc(o.paidValue)} sub={`${p.invoicePaidPercent} % z faktur`} />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div>
+        <p className="mb-2 text-xs text-muted">Nerealizovaný odhad z kalkulací. Tyto částky se nemusely prodat.</p>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <KpiCard label="Kalkulace" value={String(o.calculationsCount)} sub={`${fmt(o.totalPrintHours)} h tisku`} />
+          <KpiCard label="Odhad tržeb" value={fmtKc(o.calculationsRevenue)} sub="součet kalkulací" />
+          <KpiCard label="Odhad nákladů" value={fmtKc(o.calculationsCost)} sub={`marže Ø ${o.averageMarginPercent} %`} />
+          <KpiCard label="Odhad zisku" value={fmtKc(o.calculationsProfit)} sub="nerealizováno" />
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-3">
         <KpiCard label="Nabídky" value={String(o.quotesCount)} sub={fmtKc(o.quotesValue)} />
         <KpiCard label="Zakázky" value={String(o.ordersCount)} sub={fmtKc(o.ordersValue)} />
         <KpiCard label="Faktury" value={String(o.invoicesCount)} sub={`${p.invoicePaidPercent} % zaplaceno`} />
-        <KpiCard label="Čas tisku" value={`${fmt(o.totalPrintHours)} h`} sub={`${o.calculationsCount} kalkulací`} />
       </div>
 
       <section className="rounded-2xl border border-line bg-paper p-4">
@@ -366,7 +379,7 @@ export default function StatisticsPage() {
           </ResponsiveContainer>
         </ChartCard>
 
-        <ChartCard title="Zisk vs. náklady (z kalkulací)">
+        <ChartCard title="Zisk vs. náklady (z faktur)">
           <ResponsiveContainer width="100%" height={280}>
             <BarChart data={profitVsCostMonthly}>
               <CartesianGrid strokeDasharray="3 3" className="stroke-zinc-200 dark:stroke-zinc-700" />
@@ -400,7 +413,7 @@ export default function StatisticsPage() {
           </div>
         </ChartCard>
 
-        <ChartCard title="Skladba nákladů a marže (kalkulace)">
+        <ChartCard title="Odhad skladby kalkulací (nerealizované)">
           {costPie.length === 0 ? (
             <p className="py-12 text-center text-sm text-muted">Žádná data z kalkulací.</p>
           ) : (
@@ -437,9 +450,9 @@ export default function StatisticsPage() {
           )}
         </ChartCard>
 
-        <ChartCard title="Vytížení tiskáren">
+        <ChartCard title="Tiskárny — hodiny a tržby z faktur">
           {printerChart.length === 0 ? (
-            <p className="py-12 text-center text-sm text-muted">Kalkulace bez přiřazené tiskárny.</p>
+            <p className="py-12 text-center text-sm text-muted">Žádná tiskárna s hodinami ani fakturou.</p>
           ) : (
             <ResponsiveContainer width="100%" height={300}>
               <BarChart data={printerChart}>

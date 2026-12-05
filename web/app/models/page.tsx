@@ -6,7 +6,7 @@ import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBanner } from "@/components/ui/StatusBanner";
 import { apiJson, apiUrl, apiVoid } from "@/lib/api";
-import { btnPrimary, btnSecondary, linkDanger, linkMuted, tableBody, tableHead, tableWrap } from "@/lib/ui";
+import { btnPrimary, btnSecondary, cardClass, linkDanger, linkMuted } from "@/lib/ui";
 
 type ModelRow = {
   id: number;
@@ -125,7 +125,7 @@ export default function ModelsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Modely" description="STL, OBJ, 3MF a GCode — hybridní odhad ze sliceru nebo geometrie.">
+      <PageHeader title="Modely" description={`${items.length} souborů`}>
         <button type="button" onClick={() => setUploadOpen(true)} className={btnPrimary}>
           + Nahrát model
         </button>
@@ -133,64 +133,43 @@ export default function ModelsPage() {
 
       {msg && !uploadOpen && !previewId && <StatusBanner message={msg} />}
 
-      <div className={tableWrap}>
-        <table className="w-full text-left text-sm">
-          <thead className={tableHead}>
-            <tr>
-              <th className="px-3 py-2">Název</th>
-              <th className="px-3 py-2">Soubor</th>
-              <th className="px-3 py-2">g / h</th>
-              <th className="px-3 py-2">Geometrie</th>
-              <th className="px-3 py-2" />
-            </tr>
-          </thead>
-          <tbody className={tableBody}>
-            {items.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="px-3 py-8 text-center text-muted">
-                  Žádné modely.{" "}
-                  <button type="button" className="text-accent hover:underline" onClick={() => setUploadOpen(true)}>
-                    Nahrát první
-                  </button>
-                </td>
-              </tr>
-            ) : (
-              items.map((m) => (
-                <tr key={m.id} className="hover:bg-[var(--row-hover)]">
-                  <td className="px-3 py-2 font-medium text-ink">{m.name}</td>
-                  <td className="px-3 py-2 text-muted">
-                    {m.originalFileName} ({m.fileType})
-                    <div className="text-xs">{m.estimateSource}</div>
-                  </td>
-                  <td className="px-3 py-2 text-muted">
-                    {m.estimatedMaterialGrams ?? "—"} g / {m.estimatedPrintHours ?? "—"} h
-                  </td>
-                  <td className="px-3 py-2 text-xs text-muted">
-                    {m.bboxXmm
-                      ? `${m.bboxXmm}×${m.bboxYmm}×${m.bboxZmm} mm`
-                      : "—"}
-                    {m.volumeCm3 ? ` · ${m.volumeCm3} cm³` : ""}
-                  </td>
-                  <td className="space-x-2 px-3 py-2 whitespace-nowrap">
-                    <button type="button" className={linkMuted} onClick={() => void reanalyze(m.id)}>
-                      Přeanalyzovat
-                    </button>
-                    <button type="button" className={linkMuted} onClick={() => setPreviewId(m.id)}>
-                      Náhled
-                    </button>
-                    <a href={apiUrl(`/api/print-models/${m.id}/file`)} download className={linkMuted}>
-                      Stáhnout
-                    </a>
-                    <button type="button" className={linkDanger} onClick={() => void remove(m.id)}>
-                      Smazat
-                    </button>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      {items.length === 0 ? (
+        <p className="text-sm text-muted">
+          Žádné modely.{" "}
+          <button type="button" className="text-accent hover:underline" onClick={() => setUploadOpen(true)}>
+            Nahrát první
+          </button>
+        </p>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {items.map((m) => (
+            <article key={m.id} className={`${cardClass} p-3`}>
+              <div className="font-medium text-ink">{m.name}</div>
+              <div className="mt-1 truncate text-xs text-muted">
+                {m.originalFileName} ({m.fileType})
+              </div>
+              <div className="mt-1 text-xs text-muted">
+                {m.estimatedMaterialGrams ?? "—"} g / {m.estimatedPrintHours ?? "—"} h
+                {m.bboxXmm ? ` · ${m.bboxXmm}×${m.bboxYmm}×${m.bboxZmm} mm` : ""}
+              </div>
+              <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
+                <button type="button" className={linkMuted} onClick={() => void reanalyze(m.id)}>
+                  Přeanalyzovat
+                </button>
+                <button type="button" className={linkMuted} onClick={() => setPreviewId(m.id)}>
+                  Náhled
+                </button>
+                <a href={apiUrl(`/api/print-models/${m.id}/file`)} download className={linkMuted}>
+                  Stáhnout
+                </a>
+                <button type="button" className={linkDanger} onClick={() => void remove(m.id)}>
+                  Smazat
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
 
       <Modal
         open={uploadOpen}

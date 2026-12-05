@@ -226,7 +226,9 @@ public static class MapModelsCalculationsEndpoints
                     c.Title,
                     c.CustomerId,
                     c.TotalWithMargin,
-                    c.CreatedAt))
+                    c.CreatedAt,
+                    c.FilamentType != null ? c.FilamentType.Name : null,
+                    c.MaterialGrams * (c.PrintRuns < 1 ? 1 : c.PrintRuns)))
                 .ToListAsync(ct);
             return Results.Ok(list);
         });
@@ -562,7 +564,7 @@ public record CalculationSaveDto(
     string? Title,
     string? QuotePrintDescriptionOverride);
 
-public record CalculationListDto(int Id, string Title, int? CustomerId, decimal TotalWithMargin, DateTime CreatedAt);
+public record CalculationListDto(int Id, string Title, int? CustomerId, decimal TotalWithMargin, DateTime CreatedAt, string? MaterialLabel, decimal MaterialGrams);
 
 public record CalculationDetailDto(
     int Id,

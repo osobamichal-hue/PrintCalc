@@ -345,7 +345,7 @@ export default function FilamentsPage() {
           key={k}
           type="button"
           onClick={() => setTab(k)}
-          className={`rounded-lg px-3 py-1.5 text-sm transition-colors duration-150 ${tab === k ? "bg-accent text-accent-ink" : btnSecondary}`}
+          className={`h-9 rounded-full px-3 text-sm transition-colors duration-150 ${tab === k ? "bg-ink text-paper" : "border border-line bg-paper text-ink hover:bg-wash"}`}
         >
           {label}
         </button>

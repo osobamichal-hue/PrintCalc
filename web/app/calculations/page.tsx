@@ -10,7 +10,8 @@ import { ModelPreview3D } from "@/components/ModelPreview3D";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBanner } from "@/components/ui/StatusBanner";
 import { apiJson, apiVoid, downloadUrl } from "@/lib/api";
-import { btnPrimary, fieldClass, labelClass, linkAction, linkDanger, linkMuted, tableBody, tableHead, tableWrap } from "@/lib/ui";
+import { formatMaterial } from "@/components/DocumentBoard";
+import { btnPrimary, cardClass, fieldClass, labelClass, linkAction, linkDanger, linkMuted } from "@/lib/ui";
 import type { Lookups } from "@/lib/types";
 
 type CalcRow = {
@@ -19,6 +20,8 @@ type CalcRow = {
   customerId: number | null;
   totalWithMargin: number;
   createdAt: string;
+  materialLabel?: string | null;
+  materialGrams?: number;
 };
 
 type PriceQuote = {
@@ -785,7 +788,7 @@ export default function CalculationsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Kalkulace" description="Kalkulace může zůstat sama. Nabídka z ní vznikne jen tlačítkem Nabídnout.">
+      <PageHeader title="Kalkulace" description={`${list.length} v evidenci. Nabídka z kalkulace vznikne jen tlačítkem.`}>
         <button type="button" onClick={openNewForm} className={btnPrimary}>
           + Nová kalkulace
         </button>
@@ -793,31 +796,29 @@ export default function CalculationsPage() {
 
       {msg && <StatusBanner message={msg} />}
 
-      <div className={tableWrap}>
-        <table className="w-full text-left text-sm">
-          <thead className={tableHead}>
-            <tr>
-              <th className="px-3 py-2">Název</th>
-              <th className="px-3 py-2">Celkem</th>
-              <th className="px-3 py-2" />
-            </tr>
-          </thead>
-          <tbody className={tableBody}>
-            {list.length === 0 && (
-              <tr>
-                <td colSpan={3} className="px-3 py-8 text-center text-muted">
-                  Zatím žádné kalkulace.{" "}
-                  <button type="button" className={linkAction} onClick={openNewForm}>
-                    Vytvořit první
-                  </button>
-                </td>
-              </tr>
-            )}
-            {list.map((c) => (
-              <tr key={c.id} className="hover:bg-[var(--row-hover)]">
-                <td className="px-3 py-2 font-medium text-ink">{c.title}</td>
-                <td className="px-3 py-2 text-muted">{c.totalWithMargin} Kč</td>
-                <td className="space-x-2 px-3 py-2 whitespace-nowrap">
+      {list.length === 0 ? (
+        <p className="text-sm text-muted">
+          Zatím žádné kalkulace.{" "}
+          <button type="button" className={linkAction} onClick={openNewForm}>
+            Vytvořit první
+          </button>
+        </p>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {list.map((c) => {
+            const material = formatMaterial(c.materialGrams);
+            return (
+              <article key={c.id} className={`${cardClass} p-3`}>
+                <div className="font-medium text-ink">{c.title}</div>
+                {(c.materialLabel || material) && (
+                  <div className="mt-1 text-xs text-muted">
+                    {c.materialLabel}
+                    {c.materialLabel && material ? " · " : ""}
+                    {material}
+                  </div>
+                )}
+                <div className="mt-2 font-display text-sm tabular-nums text-ink">{c.totalWithMargin} Kč</div>
+                <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
                   <button type="button" className={linkAction} onClick={() => { setViewing(true); void loadOne(c.id); }}>
                     Prohlédnout
                   </button>
@@ -830,12 +831,12 @@ export default function CalculationsPage() {
                   <button type="button" className={linkDanger} onClick={() => void del(c.id)}>
                     Smazat
                   </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

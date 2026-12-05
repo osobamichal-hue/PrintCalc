@@ -3,32 +3,33 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { NavIcon } from "@/components/NavIcon";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { apiJson } from "@/lib/api";
 
 const primary = [
-  { href: "/", label: "Přehled" },
-  { href: "/orders", label: "Zakázky", badge: "orders" as const },
-  { href: "/calculations", label: "Kalkulace" },
-  { href: "/quotes", label: "Nabídky" },
-  { href: "/invoices", label: "Faktury" },
-  { href: "/filaments", label: "Sklad", badge: "stock" as const },
-  { href: "/printers", label: "Tiskárny" },
-  { href: "/settings", label: "Nastavení" },
+  { href: "/", label: "Přehled", icon: "home" },
+  { href: "/orders", label: "Zakázky", icon: "orders", badge: "orders" as const },
+  { href: "/calculations", label: "Kalkulace", icon: "calc" },
+  { href: "/quotes", label: "Nabídky", icon: "quotes" },
+  { href: "/invoices", label: "Faktury", icon: "invoices" },
+  { href: "/filaments", label: "Sklad", icon: "stock", badge: "stock" as const },
+  { href: "/printers", label: "Tiskárny", icon: "printers" },
+  { href: "/settings", label: "Nastavení", icon: "settings" },
 ];
 
 const secondary = [
-  { href: "/customers", label: "Zákazníci" },
-  { href: "/models", label: "Modely" },
-  { href: "/statistics", label: "Statistiky" },
+  { href: "/customers", label: "Zákazníci", icon: "customers" },
+  { href: "/models", label: "Modely", icon: "models" },
+  { href: "/statistics", label: "Statistiky", icon: "stats" },
 ];
 
 const mobile = [
-  { href: "/", label: "Přehled" },
-  { href: "/orders", label: "Zakázky" },
-  { href: "/calculations", label: "Kalkulace" },
-  { href: "/filaments", label: "Sklad" },
-  { href: "/printers", label: "Tiskárny" },
+  { href: "/", label: "Přehled", icon: "home" },
+  { href: "/orders", label: "Zakázky", icon: "orders" },
+  { href: "/calculations", label: "Kalkulace", icon: "calc" },
+  { href: "/filaments", label: "Sklad", icon: "stock" },
+  { href: "/printers", label: "Tiskárny", icon: "printers" },
 ];
 
 const openOrder = new Set(["Draft", "Confirmed", "InProduction"]);
@@ -79,7 +80,10 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
                 active ? "bg-wash text-accent-text" : "text-muted hover:bg-[var(--row-hover)] hover:text-ink"
               }`}
             >
-              <span>{item.label}</span>
+              <span className="flex items-center gap-2">
+                <NavIcon name={item.icon} />
+                {item.label}
+              </span>
               {count > 0 && (
                 <span className="rounded-full bg-paper px-2 py-0.5 text-xs tabular-nums text-accent-text ring-1 ring-line">
                   {count}
@@ -103,7 +107,10 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
                   active ? "bg-wash text-accent-text" : "text-muted hover:bg-[var(--row-hover)] hover:text-ink"
                 }`}
               >
-                {item.label}
+                <span className="flex items-center gap-2">
+                  <NavIcon name={item.icon} />
+                  {item.label}
+                </span>
               </Link>
             );
           })}
@@ -143,9 +150,14 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
       >
         <div className="flex h-full flex-col p-4 pt-16 md:pt-4">
           <div className="mb-6 hidden items-center justify-between gap-2 md:flex">
-            <Link href="/" className="min-w-0" onClick={() => setMobileOpen(false)}>
-              <div className="font-display text-lg font-bold tracking-tight text-ink">PrintCalc</div>
-              <div className="text-xs text-muted">Dílna 3D tisku</div>
+            <Link href="/" className="flex min-w-0 items-center gap-2" onClick={() => setMobileOpen(false)}>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-ink">
+                <NavIcon name="models" />
+              </span>
+              <span className="min-w-0">
+                <div className="font-display text-lg font-bold tracking-tight text-ink">PrintCalc</div>
+                <div className="text-xs text-muted">Dílna 3D tisku</div>
+              </span>
             </Link>
             <ThemeToggle className="shrink-0" />
           </div>
@@ -171,10 +183,11 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
             <Link
               key={item.href}
               href={item.href}
-              className={`flex items-center justify-center px-1 text-center text-[11px] font-medium ${
+              className={`flex flex-col items-center justify-center gap-0.5 px-1 text-center text-[11px] font-medium ${
                 active ? "text-accent" : "text-muted"
               }`}
             >
+              <NavIcon name={item.icon} />
               {item.label}
             </Link>
           );

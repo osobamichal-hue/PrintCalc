@@ -5,7 +5,7 @@ import { EditorFrame, FormSection } from "@/components/ui/EditorFrame";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBanner } from "@/components/ui/StatusBanner";
 import { apiJson, apiVoid } from "@/lib/api";
-import { btnPrimary, inputClass, labelClass, linkAction, linkDanger, tableBody, tableHead, tableWrap } from "@/lib/ui";
+import { btnPrimary, cardClass, inputClass, labelClass, linkAction, linkDanger } from "@/lib/ui";
 import type { Customer, CustomerWrite } from "@/lib/types";
 
 const emptyForm = (): CustomerWrite => ({
@@ -210,7 +210,7 @@ export default function CustomersPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Zákazníci" description="Evidence zákazníků a fakturačních údajů.">
+      <PageHeader title="Zákazníci" description={`${items.length} v evidenci`}>
         <button type="button" onClick={openNew} className={btnPrimary}>
           + Nový zákazník
         </button>
@@ -218,54 +218,34 @@ export default function CustomersPage() {
 
       {error && !formOpen && <StatusBanner message={error} variant="error" />}
 
-      <div className={tableWrap}>
-        <table className="w-full min-w-[640px] text-left text-sm">
-          <thead className={tableHead}>
-            <tr>
-              <th className="px-3 py-2">Název</th>
-              <th className="px-3 py-2">IČ</th>
-              <th className="px-3 py-2">Město</th>
-              <th className="px-3 py-2">E-mail</th>
-              <th className="px-3 py-2 w-28" />
-            </tr>
-          </thead>
-          <tbody className={tableBody}>
-            {loading ? (
-              <tr>
-                <td colSpan={5} className="px-3 py-8 text-center text-muted">
-                  Načítám…
-                </td>
-              </tr>
-            ) : items.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="px-3 py-8 text-center text-muted">
-                  Zatím žádní zákazníci.{" "}
-                  <button type="button" className="text-accent hover:underline" onClick={openNew}>
-                    Přidat prvního
-                  </button>
-                </td>
-              </tr>
-            ) : (
-              items.map((c) => (
-                <tr key={c.id} className="hover:bg-[var(--row-hover)]">
-                  <td className="px-3 py-2 font-medium text-ink">{c.name}</td>
-                  <td className="px-3 py-2 text-muted">{c.companyId ?? "—"}</td>
-                  <td className="px-3 py-2 text-muted">{c.city ?? "—"}</td>
-                  <td className="px-3 py-2 text-muted">{c.email ?? "—"}</td>
-                  <td className="space-x-2 px-3 py-2 whitespace-nowrap">
-                    <button type="button" className={linkAction} onClick={() => openEdit(c)}>
-                      Upravit
-                    </button>
-                    <button type="button" className={linkDanger} onClick={() => void onDelete(c.id)}>
-                      Smazat
-                    </button>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      {loading ? (
+        <p className="text-sm text-muted">Načítám…</p>
+      ) : items.length === 0 ? (
+        <p className="text-sm text-muted">
+          Zatím žádní zákazníci.{" "}
+          <button type="button" className="text-accent hover:underline" onClick={openNew}>
+            Přidat prvního
+          </button>
+        </p>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {items.map((c) => (
+            <article key={c.id} className={`${cardClass} p-3`}>
+              <div className="font-medium text-ink">{c.name}</div>
+              <div className="mt-1 text-xs text-muted">{c.city || "Bez města"}{c.companyId ? ` · IČ ${c.companyId}` : ""}</div>
+              {c.email && <div className="mt-1 truncate text-xs text-muted">{c.email}</div>}
+              <div className="mt-3 flex gap-3">
+                <button type="button" className={linkAction} onClick={() => openEdit(c)}>
+                  Upravit
+                </button>
+                <button type="button" className={linkDanger} onClick={() => void onDelete(c.id)}>
+                  Smazat
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
 
     </div>
   );

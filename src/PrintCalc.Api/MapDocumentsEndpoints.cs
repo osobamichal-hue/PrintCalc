@@ -178,10 +178,70 @@ public static class MapDocumentsEndpoints
         {
             var list = await db.Orders.AsNoTracking()
                 .Include(o => o.Customer)
+                .Include(o => o.Printer)
+                .Include(o => o.Lines)
                 .OrderByDescending(o => o.CreatedAt)
                 .Take(300)
                 .ToListAsync(ct);
-            return Results.Ok(list.Select(OrderSummaryDto.FromEntity));
+
+            var calcIds = list.SelectMany(o => o.Lines)
+                .Where(l => l.SourceCalculationId != null)
+                .Select(l => l.SourceCalculationId!.Value)
+                .Distinct()
+                .ToList();
+            var calcRows = await db.Calculations.AsNoTracking()
+                .Where(c => calcIds.Contains(c.Id))
+                .Select(c => new
+                {
+                    c.Id,
+                    c.MaterialGrams,
+                    c.PrintRuns,
+                    c.PrintHours,
+                    Name = c.FilamentType != null ? c.FilamentType.Name : null,
+                })
+                .ToListAsync(ct);
+            var calcs = calcRows.ToDictionary(c => c.Id);
+            var shop = await db.Printers.AsNoTracking()
+                .Select(p => new { p.Id, p.ShopStatus })
+                .ToDictionaryAsync(p => p.Id, p => p.ShopStatus, ct);
+            var now = DateTime.UtcNow;
+
+            return Results.Ok(list.Select(order =>
+            {
+                var ids = order.Lines.Select(l => l.SourceCalculationId).Where(id => id != null).Select(id => id!.Value).Distinct();
+                decimal grams = 0;
+                double hours = 0;
+                var names = new List<string>();
+                foreach (var id in ids)
+                {
+                    if (!calcs.TryGetValue(id, out var calc)) continue;
+                    var runs = Math.Max(1, calc.PrintRuns);
+                    grams += calc.MaterialGrams * runs;
+                    hours += (double)(calc.PrintHours * runs);
+                    if (!string.IsNullOrWhiteSpace(calc.Name) && !names.Contains(calc.Name)) names.Add(calc.Name);
+                }
+
+                int? progress = null;
+                if (order.Status == OrderStatus.InProduction
+                    && order.PrintStartedAt is DateTime started
+                    && order.PrinterId is int printerId
+                    && shop.TryGetValue(printerId, out var status)
+                    && status == PrinterShopStatus.Printing
+                    && hours > 0)
+                {
+                    var elapsed = Math.Max(0, (now - started).TotalHours);
+                    progress = (int)Math.Clamp(elapsed / hours * 100, 0, 100);
+                }
+
+                var summary = OrderSummaryDto.FromEntity(order);
+                return summary with
+                {
+                    PrinterName = order.Printer?.Name,
+                    MaterialLabel = names.Count == 0 ? null : string.Join(" · ", names),
+                    MaterialGrams = grams > 0 ? grams : null,
+                    ProgressPercent = progress,
+                };
+            }));
         });
 
         app.MapGet("/api/orders/{id:int}", async (int id, AppDbContext db, CancellationToken ct) =>
@@ -821,7 +881,7 @@ public record QuoteDetailDto(
         q.Lines.OrderBy(l => l.Id).Select(l => new QuoteLineDto(l.Id, l.SourceCalculationId, l.Description, l.Quantity, l.UnitPrice, l.LineTotal)).ToList());
 }
 
-public record OrderSummaryDto(int Id, string Number, string Title, int CustomerId, string CustomerName, string Status, decimal TotalAmount, DateTime CreatedAt, DateTime? DueDate, int? PrinterId, DateTime? ScheduledStart)
+public record OrderSummaryDto(int Id, string Number, string Title, int CustomerId, string CustomerName, string Status, decimal TotalAmount, DateTime CreatedAt, DateTime? DueDate, int? PrinterId, DateTime? ScheduledStart, string? PrinterName = null, string? MaterialLabel = null, decimal? MaterialGrams = null, int? ProgressPercent = null)
 {
     public static OrderSummaryDto FromEntity(Order o) => new(
         o.Id,

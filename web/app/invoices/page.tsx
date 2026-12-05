@@ -7,13 +7,15 @@ import { CustomerSelect } from "@/components/CustomerSelect";
 import { SourcePickDialog } from "@/components/SourcePickDialog";
 import { SplitButton } from "@/components/SplitButton";
 import { StatusChip } from "@/components/StatusChip";
+import { DocumentBoard } from "@/components/DocumentBoard";
+import { ViewSwitch } from "@/components/ui/FilterBar";
 import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBanner } from "@/components/ui/StatusBanner";
 import { apiJson, apiUrl, apiVoid } from "@/lib/api";
 import { documentHeading } from "@/lib/documents";
 import { INVOICE_STATUS } from "@/lib/status";
-import { btnPrimary, btnSecondary, inputClass, labelClass, linkAction, linkDanger, linkMuted, tableBody, tableHead, tableWrap } from "@/lib/ui";
+import { btnPrimary, btnSecondary, cardClass, inputClass, labelClass, linkAction, linkDanger, linkMuted, tableBody, tableHead, tableWrap } from "@/lib/ui";
 import type { Lookups } from "@/lib/types";
 
 type InvRow = {
@@ -105,6 +107,7 @@ export default function InvoicesPage() {
   const [series, setSeries] = useState("");
   const [nextNumber, setNextNumber] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
+  const [view, setView] = useState<"board" | "list">("board");
 
   const load = useCallback(async () => {
     setMsg(null);
@@ -228,7 +231,15 @@ export default function InvoicesPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Faktury" description="Fakturu lze vystavit přímo. Zakázka, nabídka ani kalkulace nejsou povinné.">
+      <PageHeader title="Faktury" description={`${items.filter((row) => row.status !== "Paid" && row.status !== "Cancelled").length} neuhrazených`}>
+        <ViewSwitch
+          value={view}
+          onChange={setView}
+          options={[
+            { id: "board", label: "Nástěnka" },
+            { id: "list", label: "Seznam" },
+          ]}
+        />
         <SplitButton
           label="Nová faktura"
           onClick={() => {
@@ -246,6 +257,33 @@ export default function InvoicesPage() {
 
       {msg && !blankOpen && !source && <StatusBanner message={msg} />}
 
+      {view === "board" ? (
+        <>
+          <DocumentBoard
+            columns={[
+              { key: "Draft", label: INVOICE_STATUS.Draft },
+              { key: "Issued", label: INVOICE_STATUS.Issued },
+              { key: "Overdue", label: INVOICE_STATUS.Overdue },
+              { key: "Paid", label: INVOICE_STATUS.Paid },
+            ]}
+            items={items.filter((row) => row.status !== "Cancelled")}
+            status={(invoice) => invoice.status}
+            renderCard={(invoice) => (
+              <Link href={`/invoices/${invoice.id}?view=1`} className={`${cardClass} block p-3 transition-colors duration-150 hover:border-accent`}>
+                <div className="font-display text-sm font-semibold text-ink">{documentHeading("invoice", invoice.number)}</div>
+                <div className="mt-1 truncate text-xs text-muted">{invoice.customerName}</div>
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <StatusChip status={invoice.status} label={INVOICE_STATUS[invoice.status] ?? invoice.status} />
+                  <span className="font-display text-sm tabular-nums text-ink">{invoice.totalAmount} Kč</span>
+                </div>
+              </Link>
+            )}
+          />
+          {items.some((row) => row.status === "Cancelled") && (
+            <p className="text-xs text-muted">Zrušené faktury jsou v seznamu.</p>
+          )}
+        </>
+      ) : (
       <div className={tableWrap}>
         <table className="w-full text-left text-sm">
           <thead className={tableHead}>
@@ -305,6 +343,7 @@ export default function InvoicesPage() {
           </tbody>
         </table>
       </div>
+      )}
 
       <Modal
         open={blankOpen}

@@ -7,13 +7,15 @@ import { CustomerSelect } from "@/components/CustomerSelect";
 import { SourcePickDialog } from "@/components/SourcePickDialog";
 import { SplitButton } from "@/components/SplitButton";
 import { StatusChip } from "@/components/StatusChip";
+import { DocumentBoard } from "@/components/DocumentBoard";
+import { ViewSwitch } from "@/components/ui/FilterBar";
 import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBanner } from "@/components/ui/StatusBanner";
 import { apiJson, apiUrl, apiVoid } from "@/lib/api";
 import { documentHeading } from "@/lib/documents";
 import { QUOTE_STATUS } from "@/lib/status";
-import { btnPrimary, btnSecondary, inputClass, labelClass, linkAction, linkDanger, linkMuted, tableBody, tableHead, tableWrap } from "@/lib/ui";
+import { btnPrimary, btnSecondary, cardClass, inputClass, labelClass, linkAction, linkDanger, linkMuted, tableBody, tableHead, tableWrap } from "@/lib/ui";
 import type { Lookups } from "@/lib/types";
 
 type QuoteRow = {
@@ -37,6 +39,7 @@ export default function QuotesPage() {
   const [blankCustomer, setBlankCustomer] = useState<number | "">("");
   const [filterCustomer, setFilterCustomer] = useState<number | "">("");
   const [msg, setMsg] = useState<string | null>(null);
+  const [view, setView] = useState<"board" | "list">("board");
 
   const load = useCallback(async () => {
     setMsg(null);
@@ -112,7 +115,15 @@ export default function QuotesPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Nabídky" description="Nová nabídka je prázdný doklad. Kalkulace se dají převzít z nabídky v menu vedle tlačítka.">
+      <PageHeader title="Nabídky" description={`${items.filter((row) => row.status === "Draft" || row.status === "Sent").length} otevřených`}>
+        <ViewSwitch
+          value={view}
+          onChange={setView}
+          options={[
+            { id: "board", label: "Nástěnka" },
+            { id: "list", label: "Seznam" },
+          ]}
+        />
         <SplitButton
           label="Nová nabídka"
           onClick={() => {
@@ -134,6 +145,29 @@ export default function QuotesPage() {
 
       {msg && !blankOpen && !pickOpen && <StatusBanner message={msg} />}
 
+      {view === "board" ? (
+        <DocumentBoard
+          columns={[
+            { key: "Draft", label: QUOTE_STATUS.Draft },
+            { key: "Sent", label: QUOTE_STATUS.Sent },
+            { key: "Accepted", label: QUOTE_STATUS.Accepted },
+            { key: "Rejected", label: QUOTE_STATUS.Rejected },
+          ]}
+          items={items}
+          status={(quote) => quote.status}
+          renderCard={(quote) => (
+            <Link href={`/quotes/${quote.id}?view=1`} className={`${cardClass} block p-3 transition-colors duration-150 hover:border-accent`}>
+              <div className="font-display text-sm font-semibold text-ink">{documentHeading("quote", quote.number)}</div>
+              <div className="mt-1 text-sm text-ink">{quote.title}</div>
+              <div className="mt-1 truncate text-xs text-muted">{quote.customerName}</div>
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <StatusChip status={quote.status} label={QUOTE_STATUS[quote.status] ?? quote.status} />
+                <span className="font-display text-sm tabular-nums text-ink">{quote.totalAmount} Kč</span>
+              </div>
+            </Link>
+          )}
+        />
+      ) : (
       <div className={tableWrap}>
         <table className="w-full text-left text-sm">
           <thead className={tableHead}>
@@ -183,6 +217,7 @@ export default function QuotesPage() {
           </tbody>
         </table>
       </div>
+      )}
 
       <Modal
         open={blankOpen}
