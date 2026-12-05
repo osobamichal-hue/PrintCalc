@@ -87,7 +87,7 @@ public class DocumentNumberService : IDocumentNumberService
     private static List<string> ParseSeries(string? listRaw, string defaultPrefix)
     {
         var options = (listRaw ?? "")
-            .Split([',', ';', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries)
+            .Split(new char[] { ',', ';', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries)
             .Select(x => NormalizePrefix(x, ""))
             .Where(x => !string.IsNullOrWhiteSpace(x))
             .Distinct(StringComparer.OrdinalIgnoreCase)

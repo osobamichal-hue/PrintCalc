@@ -260,7 +260,7 @@ public partial class InvoicesViewModel : ObservableObject
         var listRaw = await GetSettingAsync("Finance.InvoiceNumberSeriesList", "");
         var defaultPrefix = await GetSettingAsync("Finance.InvoiceNumberPrefix", "INV");
         var options = listRaw
-            .Split([',', ';', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries)
+            .Split(new char[] { ',', ';', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries)
             .Select(x => x.Trim().ToUpperInvariant())
             .Where(x => !string.IsNullOrWhiteSpace(x))
             .Distinct(StringComparer.OrdinalIgnoreCase)
