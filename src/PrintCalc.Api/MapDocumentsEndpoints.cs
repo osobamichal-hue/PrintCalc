@@ -658,6 +658,16 @@ public static class MapDocumentsEndpoints
                 return (path, $"kalkulace-{calc.Id}.pdf");
             });
         });
+
+        app.MapGet("/api/document-links", async (string kind, int id, AppDbContext db, CancellationToken ct) =>
+        {
+            if (id <= 0)
+                return Results.BadRequest(new { error = "Neplatné id." });
+            var dto = await DocumentLinkQuery.LoadAsync(db, kind, id, ct);
+            return dto is null
+                ? Results.BadRequest(new { error = "Neznámý druh dokladu." })
+                : Results.Ok(dto);
+        });
     }
 
     private static async Task<IResult> PdfResultAsync(
@@ -892,4 +902,206 @@ public record InvoiceDetailDto(
             l.UnitPrice,
             l.TaxRatePercent,
             l.LineTotal)).ToList());
+}
+
+public record DocumentLinkItem(int Id, string Label);
+
+public record DocumentLinksDto(
+    IReadOnlyList<DocumentLinkItem> Calculations,
+    IReadOnlyList<DocumentLinkItem> Quotes,
+    IReadOnlyList<DocumentLinkItem> Orders,
+    IReadOnlyList<DocumentLinkItem> Invoices);
+
+static class DocumentLinkQuery
+{
+    public static async Task<DocumentLinksDto?> LoadAsync(AppDbContext db, string kind, int id, CancellationToken ct)
+    {
+        var calcIds = new HashSet<int>();
+        var quoteIds = new HashSet<int>();
+        var orderIds = new HashSet<int>();
+        var invoiceIds = new HashSet<int>();
+
+        switch (kind.Trim().ToLowerInvariant())
+        {
+            case "calculation":
+                quoteIds.UnionWith(await db.QuoteLines.AsNoTracking()
+                    .Where(l => l.SourceCalculationId == id)
+                    .Select(l => l.QuoteId)
+                    .Distinct()
+                    .ToListAsync(ct));
+                quoteIds.UnionWith(await db.Quotes.AsNoTracking()
+                    .Where(q => q.SourceCalculationId == id)
+                    .Select(q => q.Id)
+                    .ToListAsync(ct));
+                orderIds.UnionWith(await db.OrderLines.AsNoTracking()
+                    .Where(l => l.SourceCalculationId == id)
+                    .Select(l => l.OrderId)
+                    .Distinct()
+                    .ToListAsync(ct));
+                invoiceIds.UnionWith(await db.InvoiceLines.AsNoTracking()
+                    .Where(l => l.SourceCalculationId == id)
+                    .Select(l => l.InvoiceId)
+                    .Distinct()
+                    .ToListAsync(ct));
+                break;
+
+            case "quote":
+            {
+                var quote = await db.Quotes.AsNoTracking().Include(q => q.Lines).FirstOrDefaultAsync(q => q.Id == id, ct);
+                if (quote?.SourceCalculationId is int headerCalc)
+                    calcIds.Add(headerCalc);
+                if (quote is not null)
+                {
+                    foreach (var line in quote.Lines)
+                    {
+                        if (line.SourceCalculationId is int lineCalc)
+                            calcIds.Add(lineCalc);
+                    }
+                }
+
+                orderIds.UnionWith(await db.Orders.AsNoTracking()
+                    .Where(o => o.QuoteId == id)
+                    .Select(o => o.Id)
+                    .ToListAsync(ct));
+                if (calcIds.Count > 0)
+                {
+                    var ids = calcIds.ToList();
+                    orderIds.UnionWith(await db.OrderLines.AsNoTracking()
+                        .Where(l => l.SourceCalculationId != null && ids.Contains(l.SourceCalculationId.Value))
+                        .Select(l => l.OrderId)
+                        .Distinct()
+                        .ToListAsync(ct));
+                    invoiceIds.UnionWith(await db.InvoiceLines.AsNoTracking()
+                        .Where(l => l.SourceCalculationId != null && ids.Contains(l.SourceCalculationId.Value))
+                        .Select(l => l.InvoiceId)
+                        .Distinct()
+                        .ToListAsync(ct));
+                }
+
+                break;
+            }
+
+            case "order":
+            {
+                var order = await db.Orders.AsNoTracking().Include(o => o.Lines).FirstOrDefaultAsync(o => o.Id == id, ct);
+                if (order?.QuoteId is int quoteId)
+                    quoteIds.Add(quoteId);
+                if (order is not null)
+                {
+                    foreach (var line in order.Lines)
+                    {
+                        if (line.SourceCalculationId is int lineCalc)
+                            calcIds.Add(lineCalc);
+                    }
+                }
+
+                invoiceIds.UnionWith(await db.Invoices.AsNoTracking()
+                    .Where(i => i.OrderId == id)
+                    .Select(i => i.Id)
+                    .ToListAsync(ct));
+                invoiceIds.UnionWith(await db.InvoiceLines.AsNoTracking()
+                    .Where(l => l.SourceOrderId == id)
+                    .Select(l => l.InvoiceId)
+                    .Distinct()
+                    .ToListAsync(ct));
+                break;
+            }
+
+            case "invoice":
+            {
+                var invoice = await db.Invoices.AsNoTracking().Include(i => i.Lines).FirstOrDefaultAsync(i => i.Id == id, ct);
+                if (invoice?.OrderId is int orderId)
+                    orderIds.Add(orderId);
+                if (invoice is not null)
+                {
+                    foreach (var line in invoice.Lines)
+                    {
+                        if (line.SourceCalculationId is int lineCalc)
+                            calcIds.Add(lineCalc);
+                        if (line.SourceOrderId is int lineOrder)
+                            orderIds.Add(lineOrder);
+                    }
+                }
+
+                if (orderIds.Count > 0)
+                {
+                    var ids = orderIds.ToList();
+                    quoteIds.UnionWith(await db.Orders.AsNoTracking()
+                        .Where(o => ids.Contains(o.Id) && o.QuoteId != null)
+                        .Select(o => o.QuoteId!.Value)
+                        .Distinct()
+                        .ToListAsync(ct));
+                }
+
+                if (calcIds.Count > 0)
+                {
+                    var ids = calcIds.ToList();
+                    quoteIds.UnionWith(await db.QuoteLines.AsNoTracking()
+                        .Where(l => l.SourceCalculationId != null && ids.Contains(l.SourceCalculationId.Value))
+                        .Select(l => l.QuoteId)
+                        .Distinct()
+                        .ToListAsync(ct));
+                    quoteIds.UnionWith(await db.Quotes.AsNoTracking()
+                        .Where(q => q.SourceCalculationId != null && ids.Contains(q.SourceCalculationId.Value))
+                        .Select(q => q.Id)
+                        .ToListAsync(ct));
+                }
+
+                break;
+            }
+
+            default:
+                return null;
+        }
+
+        return new DocumentLinksDto(
+            await LoadCalcs(db, calcIds, ct),
+            await LoadQuotes(db, quoteIds, ct),
+            await LoadOrders(db, orderIds, ct),
+            await LoadInvoices(db, invoiceIds, ct));
+    }
+
+    private static async Task<List<DocumentLinkItem>> LoadCalcs(AppDbContext db, HashSet<int> ids, CancellationToken ct)
+    {
+        if (ids.Count == 0) return [];
+        var list = ids.ToList();
+        return await db.Calculations.AsNoTracking()
+            .Where(c => list.Contains(c.Id))
+            .OrderByDescending(c => c.CreatedAt)
+            .Select(c => new DocumentLinkItem(c.Id, c.Title))
+            .ToListAsync(ct);
+    }
+
+    private static async Task<List<DocumentLinkItem>> LoadQuotes(AppDbContext db, HashSet<int> ids, CancellationToken ct)
+    {
+        if (ids.Count == 0) return [];
+        var list = ids.ToList();
+        return await db.Quotes.AsNoTracking()
+            .Where(q => list.Contains(q.Id))
+            .OrderByDescending(q => q.IssueDate)
+            .Select(q => new DocumentLinkItem(q.Id, q.Number + " " + q.Title))
+            .ToListAsync(ct);
+    }
+
+    private static async Task<List<DocumentLinkItem>> LoadOrders(AppDbContext db, HashSet<int> ids, CancellationToken ct)
+    {
+        if (ids.Count == 0) return [];
+        var list = ids.ToList();
+        return await db.Orders.AsNoTracking()
+            .Where(o => list.Contains(o.Id))
+            .OrderByDescending(o => o.CreatedAt)
+            .Select(o => new DocumentLinkItem(o.Id, o.Number + " " + o.Title))
+            .ToListAsync(ct);
+    }
+
+    private static async Task<List<DocumentLinkItem>> LoadInvoices(AppDbContext db, HashSet<int> ids, CancellationToken ct)
+    {
+        if (ids.Count == 0) return [];
+        var list = ids.ToList();
+        return await db.Invoices.AsNoTracking()
+            .Where(i => list.Contains(i.Id))
+            .OrderByDescending(i => i.IssueDate)
+            .Select(i => new DocumentLinkItem(i.Id, i.Number))
+            .ToListAsync(ct);
+    }
 }

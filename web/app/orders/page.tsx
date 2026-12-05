@@ -4,11 +4,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { CustomerSelect } from "@/components/CustomerSelect";
+import { SourcePickDialog } from "@/components/SourcePickDialog";
+import { SplitButton } from "@/components/SplitButton";
+import { StatusChip } from "@/components/StatusChip";
 import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBanner } from "@/components/ui/StatusBanner";
 import { apiJson, apiVoid } from "@/lib/api";
-import { btnPrimary, btnSecondary, linkAction, linkDanger, tableBody, tableHead, tableWrap } from "@/lib/ui";
+import { ORDER_STATUS } from "@/lib/status";
+import { btnPrimary, btnSecondary, labelClass, linkAction, linkDanger, tableBody, tableHead, tableWrap } from "@/lib/ui";
 import type { Lookups } from "@/lib/types";
 
 type OrderRow = {
@@ -23,30 +27,27 @@ type OrderRow = {
 };
 
 type QuotePick = { id: number; number: string; title: string; customerId: number };
-type CreateMode = "blank" | "quotes";
 
 export default function OrdersPage() {
   const router = useRouter();
   const [items, setItems] = useState<OrderRow[]>([]);
   const [quotes, setQuotes] = useState<QuotePick[]>([]);
   const [customers, setCustomers] = useState<Lookups["customers"]>([]);
-  const [createOpen, setCreateOpen] = useState(false);
-  const [createMode, setCreateMode] = useState<CreateMode>("blank");
+  const [blankOpen, setBlankOpen] = useState(false);
+  const [pickOpen, setPickOpen] = useState(false);
   const [blankCustomer, setBlankCustomer] = useState<number | "">("");
-  const [sel, setSel] = useState<number[]>([]);
-  const [detailed, setDetailed] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setMsg(null);
     try {
-      const [o, q, lookups] = await Promise.all([
+      const [orders, quoteRows, lookups] = await Promise.all([
         apiJson<OrderRow[]>("/api/orders"),
-        apiJson<{ id: number; number: string; title: string; customerId: number }[]>("/api/quotes"),
+        apiJson<QuotePick[]>("/api/quotes"),
         apiJson<Lookups>("/api/lookups"),
       ]);
-      setItems(o);
-      setQuotes(q);
+      setItems(orders);
+      setQuotes(quoteRows);
       setCustomers(lookups.customers);
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Chyba");
@@ -57,38 +58,35 @@ export default function OrdersPage() {
     void load();
   }, [load]);
 
-  function openCreate() {
-    setCreateMode("blank");
-    setBlankCustomer("");
-    setSel([]);
+  async function createBlank() {
     setMsg(null);
-    setCreateOpen(true);
+    if (blankCustomer === "") {
+      setMsg("Vyberte zákazníka.");
+      return;
+    }
+    try {
+      const res = await apiJson<{ id: number }>("/api/orders", {
+        method: "POST",
+        body: JSON.stringify({ customerId: blankCustomer, title: null, lines: null }),
+      });
+      router.push(`/orders/${res.id}`);
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Chyba");
+    }
   }
 
-  async function submitCreate() {
+  async function createFromQuotes(ids: number[], detailed: boolean) {
     setMsg(null);
+    if (ids.length === 0) {
+      setMsg("Vyberte nabídky.");
+      return;
+    }
     try {
-      if (createMode === "blank") {
-        if (blankCustomer === "") {
-          setMsg("Vyberte zákazníka.");
-          return;
-        }
-        const res = await apiJson<{ id: number }>("/api/orders", {
-          method: "POST",
-          body: JSON.stringify({ customerId: blankCustomer, title: null, lines: null }),
-        });
-        router.push(`/orders/${res.id}`);
-      } else {
-        if (sel.length === 0) {
-          setMsg("Vyberte nabídky.");
-          return;
-        }
-        const res = await apiJson<{ id: number }>("/api/orders/from-quotes", {
-          method: "POST",
-          body: JSON.stringify({ quoteIds: sel, detailed }),
-        });
-        router.push(`/orders/${res.id}`);
-      }
+      const res = await apiJson<{ id: number }>("/api/orders/from-quotes", {
+        method: "POST",
+        body: JSON.stringify({ quoteIds: ids, detailed }),
+      });
+      router.push(`/orders/${res.id}`);
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Chyba");
     }
@@ -106,13 +104,27 @@ export default function OrdersPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Zakázky" description="Seznam zakázek — zakázku lze přeskočit a jít rovnou na fakturu.">
-        <button type="button" onClick={openCreate} className={btnPrimary}>
-          + Nová zakázka
-        </button>
+      <PageHeader title="Zakázky" description="Zakázka může vzniknout sama, nebo převzetím řádků z nabídky.">
+        <SplitButton
+          label="Nová zakázka"
+          onClick={() => {
+            setBlankCustomer("");
+            setMsg(null);
+            setBlankOpen(true);
+          }}
+          items={[
+            {
+              label: "Z nabídek",
+              onClick: () => {
+                setMsg(null);
+                setPickOpen(true);
+              },
+            },
+          ]}
+        />
       </PageHeader>
 
-      {msg && !createOpen && <StatusBanner message={msg} />}
+      {msg && !blankOpen && !pickOpen && <StatusBanner message={msg} />}
 
       <div className={tableWrap}>
         <table className="w-full text-left text-sm">
@@ -121,6 +133,7 @@ export default function OrdersPage() {
               <th className="px-3 py-2">Číslo</th>
               <th className="px-3 py-2">Název</th>
               <th className="px-3 py-2">Zákazník</th>
+              <th className="px-3 py-2">Stav</th>
               <th className="px-3 py-2">Částka</th>
               <th className="px-3 py-2" />
             </tr>
@@ -128,23 +141,27 @@ export default function OrdersPage() {
           <tbody className={tableBody}>
             {items.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-3 py-8 text-center text-zinc-500">
-                  Žádné zakázky.{" "}
-                  <button type="button" className="text-amber-600 hover:underline dark:text-amber-400" onClick={openCreate}>
-                    Vytvořit první
-                  </button>
+                <td colSpan={6} className="px-3 py-8 text-center text-zinc-500">
+                  Žádné zakázky.
                 </td>
               </tr>
             ) : (
-              items.map((o) => (
-                <tr key={o.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-900/50">
-                  <td className="px-3 py-2 font-mono text-zinc-500">{o.number}</td>
-                  <td className="px-3 py-2 text-zinc-800 dark:text-zinc-200">{o.title}</td>
-                  <td className="px-3 py-2 text-zinc-500">{o.customerName}</td>
-                  <td className="px-3 py-2">{o.totalAmount} Kč</td>
-                  <td className="space-x-2 px-3 py-2 whitespace-nowrap">
-                    <Link href={`/orders/${o.id}`} className={linkAction}>Upravit</Link>
-                    <button type="button" className={linkDanger} onClick={() => void del(o.id)}>Smazat</button>
+              items.map((order) => (
+                <tr key={order.id} className="hover:bg-[var(--row-hover)]">
+                  <td className="px-3 py-2 font-mono text-zinc-500">{order.number}</td>
+                  <td className="px-3 py-2 text-zinc-800 dark:text-zinc-200">{order.title}</td>
+                  <td className="px-3 py-2 text-zinc-500">{order.customerName}</td>
+                  <td className="px-3 py-2">
+                    <StatusChip status={order.status} label={ORDER_STATUS[order.status] ?? order.status} />
+                  </td>
+                  <td className="px-3 py-2">{order.totalAmount} Kč</td>
+                  <td className="space-x-2 whitespace-nowrap px-3 py-2">
+                    <Link href={`/orders/${order.id}`} className={linkAction}>
+                      Upravit
+                    </Link>
+                    <button type="button" className={linkDanger} onClick={() => void del(order.id)}>
+                      Smazat
+                    </button>
                   </td>
                 </tr>
               ))
@@ -154,65 +171,42 @@ export default function OrdersPage() {
       </div>
 
       <Modal
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
+        open={blankOpen}
+        onClose={() => setBlankOpen(false)}
         title="Nová zakázka"
-        size="lg"
+        size="md"
         footer={
           <>
-            <button type="button" onClick={() => setCreateOpen(false)} className={btnSecondary}>Zrušit</button>
-            <button type="button" onClick={() => void submitCreate()} className={btnPrimary}>Vytvořit a upravit</button>
+            <button type="button" onClick={() => setBlankOpen(false)} className={btnSecondary}>
+              Zrušit
+            </button>
+            <button type="button" onClick={() => void createBlank()} className={btnPrimary}>
+              Otevřít
+            </button>
           </>
         }
       >
-        {msg && createOpen && <StatusBanner message={msg} />}
-        <div className="mb-4 flex flex-wrap gap-2">
-          {([
-            ["blank", "Prázdná"],
-            ["quotes", "Z nabídek"],
-          ] as const).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => { setCreateMode(id); setMsg(null); }}
-              className={`rounded-md px-3 py-1.5 text-sm ${createMode === id ? "bg-amber-600 text-zinc-900 dark:text-zinc-950" : btnSecondary}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        {createMode === "blank" ? (
-          <label className="block text-xs text-zinc-500">
-            Zákazník *
-            <div className="mt-1">
-              <CustomerSelect customers={customers} value={blankCustomer} onChange={setBlankCustomer} />
-            </div>
-          </label>
-        ) : (
-          <div className="space-y-3">
-            <label className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
-              <input type="checkbox" checked={detailed} onChange={(e) => setDetailed(e.target.checked)} />
-              Detailní řádky
-            </label>
-            <div className="max-h-48 overflow-y-auto rounded border border-zinc-200 dark:border-zinc-800">
-              {quotes.map((q) => (
-                <label key={q.id} className="flex cursor-pointer items-center gap-2 border-b border-zinc-200 px-2 py-1.5 text-sm hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-800/50">
-                  <input
-                    type="checkbox"
-                    checked={sel.includes(q.id)}
-                    onChange={(e) => {
-                      if (e.target.checked) setSel((s) => [...s, q.id]);
-                      else setSel((s) => s.filter((x) => x !== q.id));
-                    }}
-                  />
-                  <span className="font-mono text-zinc-500">{q.number}</span>
-                  <span>{q.title}</span>
-                </label>
-              ))}
-            </div>
+        {msg && blankOpen && <StatusBanner message={msg} />}
+        <label className={labelClass}>
+          Zákazník
+          <div className="mt-1">
+            <CustomerSelect customers={customers} value={blankCustomer} onChange={setBlankCustomer} />
           </div>
-        )}
+        </label>
       </Modal>
+
+      <SourcePickDialog
+        open={pickOpen}
+        title="Převzít z nabídek"
+        error={msg && pickOpen ? msg : null}
+        items={quotes.map((quote) => ({
+          id: quote.id,
+          primary: quote.number,
+          secondary: quote.title,
+        }))}
+        onClose={() => setPickOpen(false)}
+        onConfirm={(ids, detailed) => void createFromQuotes(ids, detailed)}
+      />
     </div>
   );
 }

@@ -163,7 +163,7 @@ export default function CustomersPage() {
               </tr>
             ) : (
               items.map((c) => (
-                <tr key={c.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-900/50">
+                <tr key={c.id} className="hover:bg-[var(--row-hover)]">
                   <td className="px-3 py-2 font-medium text-zinc-800 dark:text-zinc-200">{c.name}</td>
                   <td className="px-3 py-2 text-zinc-500">{c.companyId ?? "—"}</td>
                   <td className="px-3 py-2 text-zinc-500">{c.city ?? "—"}</td>

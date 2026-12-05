@@ -1,12 +1,14 @@
 ﻿"use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { DocumentChain } from "@/components/DocumentChain";
 import { Modal } from "@/components/ui/Modal";
 import { ModelPreview3D } from "@/components/ModelPreview3D";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBanner } from "@/components/ui/StatusBanner";
 import { apiJson, apiVoid, downloadUrl } from "@/lib/api";
-import { btnPrimary, btnSecondary, labelClass, linkAction, linkDanger, linkMuted, tableBody, tableHead, tableWrap } from "@/lib/ui";
+import { btnPrimary, btnSecondary, fieldClass, labelClass, linkAction, linkDanger, linkMuted, tableBody, tableHead, tableWrap } from "@/lib/ui";
 import type { AppSettingRow, Lookups } from "@/lib/types";
 
 type CalcRow = {
@@ -101,6 +103,8 @@ const emptyForm = () => ({
 });
 
 export default function CalculationsPage() {
+  const router = useRouter();
+  const openedFromQuery = useRef(false);
   const [lookups, setLookups] = useState<Lookups | null>(null);
   const [list, setList] = useState<CalcRow[]>([]);
   const [form, setForm] = useState(emptyForm());
@@ -199,8 +203,8 @@ export default function CalculationsPage() {
     };
   }
 
-  async function runPreview() {
-    setMsg(null);
+  async function runPreview(silent = false) {
+    if (!silent) setMsg(null);
     try {
       const q = await apiJson<PriceQuote>("/api/calculations/preview", {
         method: "POST",
@@ -208,10 +212,41 @@ export default function CalculationsPage() {
       });
       setPreview(q);
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Chyba");
-      setPreview(null);
+      if (!silent) {
+        setMsg(e instanceof Error ? e.message : "Chyba");
+        setPreview(null);
+      }
     }
   }
+
+  useEffect(() => {
+    if (!formOpen) return;
+    const timer = window.setTimeout(() => {
+      void runPreview(true);
+    }, 400);
+    return () => window.clearTimeout(timer);
+    // Přepočet sleduje pole formuláře, ne identitu funkce.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    formOpen,
+    form.customerId,
+    form.filamentTypeId,
+    form.printerId,
+    form.printModelId,
+    form.materialGrams,
+    form.printHours,
+    form.piecesPerBuild,
+    form.requiredPieces,
+    form.marginPercent,
+    form.customerSuppliedMaterial,
+    form.includeModelDesign,
+    form.modelDesignHours,
+    form.modelDesignHourlyRate,
+    form.slicingFeePerModel,
+    form.postProcessingHours,
+    form.postProcessingHourlyRate,
+    form.wasteCoefficientPercent,
+  ]);
 
   async function issueStockFromCalc() {
     if (!form.id) return;
@@ -280,6 +315,58 @@ export default function CalculationsPage() {
     }
   }
 
+  async function offerQuote() {
+    setMsg(null);
+    if (!form.customerId) {
+      setMsg("Pro nabídku vyberte zákazníka. Kalkulace sama o sobě zákazníka nepotřebuje.");
+      return;
+    }
+    try {
+      let id = form.id;
+      if (id) {
+        await apiVoid(`/api/calculations/${id}`, {
+          method: "PUT",
+          body: JSON.stringify(bodyFromForm()),
+        });
+      } else {
+        const created = await apiJson<{ id: number }>("/api/calculations", {
+          method: "POST",
+          body: JSON.stringify(bodyFromForm()),
+        });
+        id = created.id;
+      }
+      const quote = await apiJson<{ id: number }>("/api/quotes/from-calculations", {
+        method: "POST",
+        body: JSON.stringify({
+          calculationIds: [id],
+          detailed: true,
+          customerId: form.customerId,
+        }),
+      });
+      router.push(`/quotes/${quote.id}`);
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Chyba");
+    }
+  }
+
+  useEffect(() => {
+    if (!lookups || openedFromQuery.current) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("new") === "1") {
+      openedFromQuery.current = true;
+      openNewForm();
+      return;
+    }
+    const open = params.get("open");
+    if (!open) return;
+    const id = parseInt(open, 10);
+    if (!Number.isFinite(id)) return;
+    openedFromQuery.current = true;
+    void loadOne(id);
+    // Otevření z adresy má proběhnout jednou po načtení číselníků.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lookups]);
+
   async function del(id: number) {
     if (!confirm("Smazat kalkulaci?")) return;
     try {
@@ -295,7 +382,7 @@ export default function CalculationsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Kalkulace" description="Seznam uložených kalkulací.">
+      <PageHeader title="Kalkulace" description="Kalkulace může zůstat sama. Nabídka z ní vznikne jen tlačítkem Nabídnout.">
         <button type="button" onClick={openNewForm} className={btnPrimary}>
           + Nová kalkulace
         </button>
@@ -328,7 +415,7 @@ export default function CalculationsPage() {
               </tr>
             )}
             {list.map((c) => (
-              <tr key={c.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-900/50">
+              <tr key={c.id} className="hover:bg-[var(--row-hover)]">
                 <td className="px-3 py-2 font-medium text-zinc-800 dark:text-zinc-200">{c.title}</td>
                 <td className="px-3 py-2 text-zinc-600 dark:text-zinc-400">{c.totalWithMargin} Kč</td>
                 <td className="space-x-2 px-3 py-2 whitespace-nowrap">
@@ -373,18 +460,19 @@ export default function CalculationsPage() {
                 Vydat ze skladu
               </button>
             )}
-            <button type="button" onClick={() => void runPreview()} className={btnSecondary}>Přepočítat</button>
+            <button type="button" onClick={() => void offerQuote()} className={btnSecondary}>Nabídnout</button>
             <button type="button" onClick={() => void save()} className={btnPrimary}>Uložit</button>
           </>
         }
       >
             {msg && formOpen && <StatusBanner message={msg} />}
+            <DocumentChain kind="calculation" id={form.id} />
 
             <div className="grid gap-2 sm:grid-cols-2">
               <label className={labelClass}>
                 Zákazník
                 <select
-                  className="mt-1 w-full rounded border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                  className={fieldClass}
                   value={form.customerId ?? ""}
                   onChange={(e) =>
                     setForm((f) => ({
@@ -401,10 +489,10 @@ export default function CalculationsPage() {
                   ))}
                 </select>
               </label>
-              <label className="text-xs text-zinc-500">
+              <label className="text-[13px] text-muted">
                 Filament
                 <select
-                  className="mt-1 w-full rounded border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                  className={fieldClass}
                   value={form.filamentTypeId ?? ""}
                   onChange={(e) =>
                     setForm((f) => ({
@@ -421,10 +509,10 @@ export default function CalculationsPage() {
                   ))}
                 </select>
               </label>
-              <label className="text-xs text-zinc-500">
+              <label className="text-[13px] text-muted">
                 Tiskárna
                 <select
-                  className="mt-1 w-full rounded border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                  className={fieldClass}
                   value={form.printerId ?? ""}
                   onChange={(e) =>
                     setForm((f) => ({
@@ -441,10 +529,10 @@ export default function CalculationsPage() {
                   ))}
                 </select>
               </label>
-              <label className="text-xs text-zinc-500">
+              <label className="text-[13px] text-muted">
                 Model (DB)
                 <select
-                  className="mt-1 w-full rounded border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                  className={fieldClass}
                   value={form.printModelId ?? ""}
                   onChange={(e) =>
                     setForm((f) => ({
@@ -470,7 +558,7 @@ export default function CalculationsPage() {
                   fileType={lookups.printModels.find((m) => m.id === form.printModelId)?.fileType}
                 />
                 {modelMeta && (modelMeta.bboxXmm || modelMeta.volumeCm3) && (
-                  <p className="text-xs text-zinc-500">
+                  <p className="text-[13px] text-muted">
                     {modelMeta.bboxXmm
                       ? `Rozměry: ${modelMeta.bboxXmm}×${modelMeta.bboxYmm}×${modelMeta.bboxZmm} mm`
                       : ""}
@@ -482,17 +570,17 @@ export default function CalculationsPage() {
 
             <input
               placeholder="Název kalkulace"
-              className="mt-3 w-full rounded border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+              className={fieldClass}
               value={form.title}
               onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
             />
 
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <label className="text-xs text-zinc-500">
+              <label className="text-[13px] text-muted">
                 Materiál (g)
                 <input
                   type="number"
-                  className="mt-1 w-full rounded border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                  className={fieldClass}
                   value={form.materialGrams}
                   onChange={(e) =>
                     setForm((f) => ({
@@ -502,12 +590,12 @@ export default function CalculationsPage() {
                   }
                 />
               </label>
-              <label className="text-xs text-zinc-500">
+              <label className="text-[13px] text-muted">
                 Čas tisku (h)
                 <input
                   type="number"
                   step="0.01"
-                  className="mt-1 w-full rounded border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                  className={fieldClass}
                   value={form.printHours}
                   onChange={(e) =>
                     setForm((f) => ({
@@ -517,11 +605,11 @@ export default function CalculationsPage() {
                   }
                 />
               </label>
-              <label className="text-xs text-zinc-500">
+              <label className="text-[13px] text-muted">
                 ks / podložka
                 <input
                   type="number"
-                  className="mt-1 w-full rounded border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                  className={fieldClass}
                   value={form.piecesPerBuild}
                   onChange={(e) =>
                     setForm((f) => ({
@@ -531,11 +619,11 @@ export default function CalculationsPage() {
                   }
                 />
               </label>
-              <label className="text-xs text-zinc-500">
+              <label className="text-[13px] text-muted">
                 Požadováno ks
                 <input
                   type="number"
-                  className="mt-1 w-full rounded border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                  className={fieldClass}
                   value={form.requiredPieces}
                   onChange={(e) =>
                     setForm((f) => ({
@@ -547,11 +635,18 @@ export default function CalculationsPage() {
               </label>
             </div>
 
-            <label className="mt-3 block text-xs text-zinc-500">
+            <details className="mt-4 rounded-lg border border-line px-3 py-2">
+                <summary className="cursor-pointer text-sm font-medium text-ink">
+                Další náklady
+              </summary>
+              <p className="mt-1 text-[13px] text-muted">
+                Marže, příprava dat, zmetkovitost, dokončení a modelování. Předvyplněné hodnoty jdou změnit jen pro tuto kalkulaci.
+              </p>
+            <label className="mt-3 block text-[13px] text-muted">
               Marže %
               <input
                 type="number"
-                className="mt-1 w-full rounded border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                className={fieldClass}
                 value={form.marginPercent}
                 onChange={(e) =>
                   setForm((f) => ({
@@ -563,11 +658,11 @@ export default function CalculationsPage() {
             </label>
 
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-              <label className="text-xs text-zinc-500">
+              <label className="text-[13px] text-muted">
                 Slicing fee (Kč)
                 <input
                   type="number"
-                  className="mt-1 w-full rounded border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                  className={fieldClass}
                   value={form.slicingFeePerModel}
                   onChange={(e) =>
                     setForm((f) => ({
@@ -577,11 +672,11 @@ export default function CalculationsPage() {
                   }
                 />
               </label>
-              <label className="text-xs text-zinc-500">
+              <label className="text-[13px] text-muted">
                 Zmetkovitost (%)
                 <input
                   type="number"
-                  className="mt-1 w-full rounded border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                  className={fieldClass}
                   value={form.wasteCoefficientPercent}
                   onChange={(e) =>
                     setForm((f) => ({
@@ -591,12 +686,12 @@ export default function CalculationsPage() {
                   }
                 />
               </label>
-              <label className="text-xs text-zinc-500">
+              <label className="text-[13px] text-muted">
                 Post-proc. (h)
                 <input
                   type="number"
                   step="0.01"
-                  className="mt-1 w-full rounded border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                  className={fieldClass}
                   value={form.postProcessingHours}
                   onChange={(e) =>
                     setForm((f) => ({
@@ -606,11 +701,11 @@ export default function CalculationsPage() {
                   }
                 />
               </label>
-              <label className="text-xs text-zinc-500">
+              <label className="text-[13px] text-muted">
                 Post-proc. Kč/h
                 <input
                   type="number"
-                  className="mt-1 w-full rounded border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                  className={fieldClass}
                   value={form.postProcessingHourlyRate}
                   onChange={(e) =>
                     setForm((f) => ({
@@ -622,7 +717,7 @@ export default function CalculationsPage() {
               </label>
             </div>
 
-            <div className="mt-3 flex flex-wrap gap-4 text-sm text-zinc-700 dark:text-zinc-300">
+            <div className="mt-3 flex flex-wrap gap-4 text-sm text-ink">
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
@@ -650,12 +745,12 @@ export default function CalculationsPage() {
 
             {form.includeModelDesign && (
               <div className="mt-3 grid grid-cols-2 gap-2">
-                <label className="text-xs text-zinc-500">
+                <label className="text-[13px] text-muted">
                   Modelování (h)
                   <input
                     type="number"
                     step="0.01"
-                    className="mt-1 w-full rounded border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                    className={fieldClass}
                     value={form.modelDesignHours}
                     onChange={(e) =>
                       setForm((f) => ({
@@ -665,11 +760,11 @@ export default function CalculationsPage() {
                     }
                   />
                 </label>
-                <label className="text-xs text-zinc-500">
+                <label className="text-[13px] text-muted">
                   Kč/h modelování (0 = výchozí)
                   <input
                     type="number"
-                    className="mt-1 w-full rounded border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                    className={fieldClass}
                     value={form.modelDesignHourlyRate}
                     onChange={(e) =>
                       setForm((f) => ({
@@ -681,12 +776,13 @@ export default function CalculationsPage() {
                 </label>
               </div>
             )}
+            </details>
 
             {preview && (
-              <div className="mt-4 rounded border border-zinc-300 bg-zinc-50 p-3 text-sm text-zinc-700 dark:border-zinc-700 dark:bg-zinc-950/80 dark:text-zinc-300">
+              <div className="mt-4 rounded-lg border border-line bg-wash p-3 text-sm text-ink">
                 <div>Celkem: {preview.totalWithMargin} Kč</div>
                 <div>za ks: {preview.unitPriceForRequestedPiece} Kč</div>
-                <div className="mt-2 text-xs text-zinc-500">
+                <div className="mt-2 text-xs text-muted">
                   Tisků: {preview.printRuns} · Materiál {preview.materialCost}
                   {preview.wasteCoefficientPercent > 0 ? ` (vč. ${preview.wasteCoefficientPercent}% waste)` : ""}
                   {" · "}Tisk {preview.printCost} · Energie {preview.energyCost} · Model{" "}
@@ -708,10 +804,8 @@ export default function CalculationsPage() {
                     : ""}
                 </div>
                 {preview.quantityDiscountAmount > 0 && (
-                  <p className="mt-2 text-xs text-zinc-500">
-                    Automatická sleva ze subtotalu podle pásem v Nastavení (
-                    <code className="text-[11px]">Calculation.QuantityDiscountTiers</code>
-                    ).
+                  <p className="mt-2 text-[13px] text-muted">
+                    Automatická sleva ze subtotalu podle pásem v Nastavení.
                   </p>
                 )}
               </div>

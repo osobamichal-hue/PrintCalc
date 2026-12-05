@@ -321,7 +321,7 @@ export default function StatisticsPage() {
               </thead>
               <tbody className={tableBody}>
                 {data.openInvoices.map((inv) => (
-                  <tr key={inv.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-900/50">
+                  <tr key={inv.id} className="hover:bg-[var(--row-hover)]">
                     <td className="px-3 py-2 font-mono text-zinc-500">{inv.number}</td>
                     <td className="px-3 py-2">{inv.customerName}</td>
                     <td className="px-3 py-2">{fmtKc(inv.totalAmount)}</td>

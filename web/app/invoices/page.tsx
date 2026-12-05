@@ -4,18 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { CustomerSelect } from "@/components/CustomerSelect";
+import { SourcePickDialog } from "@/components/SourcePickDialog";
+import { SplitButton } from "@/components/SplitButton";
+import { StatusChip } from "@/components/StatusChip";
 import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBanner } from "@/components/ui/StatusBanner";
 import { apiJson, apiUrl, apiVoid } from "@/lib/api";
-
-const INV_STATUS: Record<string, string> = {
-  Draft: "Koncept",
-  Issued: "Vystaveno",
-  Paid: "Uhrazeno",
-  Overdue: "Po splatnosti",
-  Cancelled: "Zrušeno",
-};
+import { INVOICE_STATUS } from "@/lib/status";
 import { btnPrimary, btnSecondary, inputClass, labelClass, linkAction, linkDanger, linkMuted, tableBody, tableHead, tableWrap } from "@/lib/ui";
 import type { Lookups } from "@/lib/types";
 
@@ -29,43 +25,36 @@ type InvRow = {
   issueDate: string;
 };
 
-type SourceTab = "blank" | "orders" | "quotes" | "calculations";
+type SourceKind = "orders" | "quotes" | "calculations";
 
 export default function InvoicesPage() {
   const router = useRouter();
   const [items, setItems] = useState<InvRow[]>([]);
   const [orders, setOrders] = useState<{ id: number; number: string; title: string }[]>([]);
   const [quotes, setQuotes] = useState<{ id: number; number: string; title: string }[]>([]);
-  const [calcs, setCalcs] = useState<
-    { id: number; title: string; customerId: number | null; totalWithMargin: number }[]
-  >([]);
+  const [calcs, setCalcs] = useState<{ id: number; title: string; totalWithMargin: number }[]>([]);
   const [customers, setCustomers] = useState<Lookups["customers"]>([]);
-  const [createOpen, setCreateOpen] = useState(false);
-  const [tab, setTab] = useState<SourceTab>("blank");
+  const [blankOpen, setBlankOpen] = useState(false);
+  const [source, setSource] = useState<SourceKind | null>(null);
   const [blankCustomer, setBlankCustomer] = useState<number | "">("");
-  const [sel, setSel] = useState<number[]>([]);
-  const [detailed, setDetailed] = useState(true);
   const [dueDays, setDueDays] = useState(14);
   const [payment, setPayment] = useState("Převodem");
-  const [prefix, setPrefix] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setMsg(null);
     try {
-      const [i, o, q, c, lookups] = await Promise.all([
+      const [invoiceRows, orderRows, quoteRows, calcRows, lookups] = await Promise.all([
         apiJson<InvRow[]>("/api/invoices"),
         apiJson<{ id: number; number: string; title: string }[]>("/api/orders"),
         apiJson<{ id: number; number: string; title: string }[]>("/api/quotes"),
-        apiJson<
-          { id: number; title: string; customerId: number | null; totalWithMargin: number }[]
-        >("/api/calculations"),
+        apiJson<{ id: number; title: string; customerId: number | null; totalWithMargin: number }[]>("/api/calculations"),
         apiJson<Lookups>("/api/lookups"),
       ]);
-      setItems(i);
-      setOrders(o);
-      setQuotes(q);
-      setCalcs(c);
+      setItems(invoiceRows);
+      setOrders(orderRows);
+      setQuotes(quoteRows);
+      setCalcs(calcRows);
       setCustomers(lookups.customers);
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Chyba");
@@ -76,60 +65,53 @@ export default function InvoicesPage() {
     void load();
   }, [load]);
 
-  function openCreate() {
-    setTab("blank");
-    setBlankCustomer("");
-    setSel([]);
+  async function createBlank() {
     setMsg(null);
-    setCreateOpen(true);
-  }
-
-  function invoiceBody(idsKey: string, ids: number[]) {
-    return {
-      [idsKey]: ids,
-      detailed,
-      dueDays,
-      paymentMethod: payment,
-      invoiceNumberPrefix: prefix || null,
-    };
-  }
-
-  async function submitCreate() {
-    setMsg(null);
+    if (blankCustomer === "") {
+      setMsg("Vyberte odběratele.");
+      return;
+    }
     try {
-      if (tab === "blank") {
-        if (blankCustomer === "") {
-          setMsg("Vyberte odběratele.");
-          return;
-        }
-        const res = await apiJson<{ id: number }>("/api/invoices", {
-          method: "POST",
-          body: JSON.stringify({
-            customerId: blankCustomer,
-            dueDays,
-            paymentMethod: payment,
-            invoiceNumberPrefix: prefix || null,
-            lines: null,
-          }),
-        });
-        router.push(`/invoices/${res.id}`);
-      } else {
-        if (sel.length === 0) {
-          setMsg("Vyberte položky ze seznamu.");
-          return;
-        }
-        const endpoints: Record<Exclude<SourceTab, "blank">, { path: string; key: string }> = {
-          orders: { path: "/api/invoices/from-orders", key: "orderIds" },
-          quotes: { path: "/api/invoices/from-quotes", key: "quoteIds" },
-          calculations: { path: "/api/invoices/from-calculations", key: "calculationIds" },
-        };
-        const { path, key } = endpoints[tab];
-        const res = await apiJson<{ id: number }>(path, {
-          method: "POST",
-          body: JSON.stringify(invoiceBody(key, sel)),
-        });
-        router.push(`/invoices/${res.id}`);
-      }
+      const res = await apiJson<{ id: number }>("/api/invoices", {
+        method: "POST",
+        body: JSON.stringify({
+          customerId: blankCustomer,
+          dueDays,
+          paymentMethod: payment,
+          invoiceNumberPrefix: null,
+          lines: null,
+        }),
+      });
+      router.push(`/invoices/${res.id}`);
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Chyba");
+    }
+  }
+
+  async function createFrom(kind: SourceKind, ids: number[], detailed: boolean) {
+    setMsg(null);
+    if (ids.length === 0) {
+      setMsg("Vyberte položky ze seznamu.");
+      return;
+    }
+    const endpoints: Record<SourceKind, { path: string; key: string }> = {
+      orders: { path: "/api/invoices/from-orders", key: "orderIds" },
+      quotes: { path: "/api/invoices/from-quotes", key: "quoteIds" },
+      calculations: { path: "/api/invoices/from-calculations", key: "calculationIds" },
+    };
+    const { path, key } = endpoints[kind];
+    try {
+      const res = await apiJson<{ id: number }>(path, {
+        method: "POST",
+        body: JSON.stringify({
+          [key]: ids,
+          detailed,
+          dueDays,
+          paymentMethod: payment,
+          invoiceNumberPrefix: null,
+        }),
+      });
+      router.push(`/invoices/${res.id}`);
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Chyba");
     }
@@ -157,35 +139,35 @@ export default function InvoicesPage() {
     }
   }
 
-  const tabs: { id: SourceTab; label: string }[] = [
-    { id: "blank", label: "Prázdná" },
-    { id: "orders", label: "Ze zakázek" },
-    { id: "quotes", label: "Z nabídek" },
-    { id: "calculations", label: "Z kalkulací" },
-  ];
+  const sourceItems =
+    source === "orders"
+      ? orders.map((row) => ({ id: row.id, primary: row.number, secondary: row.title }))
+      : source === "quotes"
+        ? quotes.map((row) => ({ id: row.id, primary: row.number, secondary: row.title }))
+        : calcs.map((row) => ({ id: row.id, primary: `#${row.id}`, secondary: `${row.title} (${row.totalWithMargin} Kč)` }));
 
-  const sourceList =
-    tab === "orders"
-      ? orders.map((x) => ({ id: x.id, left: x.number, right: x.title }))
-      : tab === "quotes"
-        ? quotes.map((x) => ({ id: x.id, left: x.number, right: x.title }))
-        : tab === "calculations"
-          ? calcs.map((x) => ({
-              id: x.id,
-              left: `#${x.id}`,
-              right: `${x.title} (${x.totalWithMargin} Kč)`,
-            }))
-          : [];
+  const sourceTitle =
+    source === "orders" ? "Převzít ze zakázek" : source === "quotes" ? "Převzít z nabídek" : "Převzít z kalkulací";
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Faktury" description="Seznam faktur — vystavit lze přímo nebo z jiného dokladu.">
-        <button type="button" onClick={openCreate} className={btnPrimary}>
-          + Nová faktura
-        </button>
+      <PageHeader title="Faktury" description="Fakturu lze vystavit přímo. Zakázka, nabídka ani kalkulace nejsou povinné.">
+        <SplitButton
+          label="Nová faktura"
+          onClick={() => {
+            setBlankCustomer("");
+            setMsg(null);
+            setBlankOpen(true);
+          }}
+          items={[
+            { label: "Ze zakázek", onClick: () => { setMsg(null); setSource("orders"); } },
+            { label: "Z nabídek", onClick: () => { setMsg(null); setSource("quotes"); } },
+            { label: "Z kalkulací", onClick: () => { setMsg(null); setSource("calculations"); } },
+          ]}
+        />
       </PageHeader>
 
-      {msg && !createOpen && <StatusBanner message={msg} />}
+      {msg && !blankOpen && !source && <StatusBanner message={msg} />}
 
       <div className={tableWrap}>
         <table className="w-full text-left text-sm">
@@ -202,33 +184,40 @@ export default function InvoicesPage() {
             {items.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-3 py-8 text-center text-zinc-500">
-                  Žádné faktury.{" "}
-                  <button type="button" className="text-amber-600 hover:underline dark:text-amber-400" onClick={openCreate}>
-                    Vystavit první
-                  </button>
+                  Žádné faktury.
                 </td>
               </tr>
             ) : (
-              items.map((inv) => (
-                <tr key={inv.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-900/50">
-                  <td className="px-3 py-2 font-mono text-zinc-500">{inv.number}</td>
-                  <td className="px-3 py-2 text-zinc-800 dark:text-zinc-200">{inv.customerName}</td>
-                  <td className="px-3 py-2">{inv.totalAmount} Kč</td>
-                  <td className="px-3 py-2 text-zinc-500">{INV_STATUS[inv.status] ?? inv.status}</td>
-                  <td className="space-x-2 px-3 py-2 whitespace-nowrap">
-                    {inv.status !== "Paid" && inv.status !== "Cancelled" && (
+              items.map((invoice) => (
+                <tr key={invoice.id} className="hover:bg-[var(--row-hover)]">
+                  <td className="px-3 py-2 font-mono text-zinc-500">{invoice.number}</td>
+                  <td className="px-3 py-2 text-zinc-800 dark:text-zinc-200">{invoice.customerName}</td>
+                  <td className="px-3 py-2">{invoice.totalAmount} Kč</td>
+                  <td className="px-3 py-2">
+                    <StatusChip status={invoice.status} label={INVOICE_STATUS[invoice.status] ?? invoice.status} />
+                  </td>
+                  <td className="space-x-2 whitespace-nowrap px-3 py-2">
+                    {invoice.status !== "Paid" && invoice.status !== "Cancelled" && (
                       <button
                         type="button"
                         className="text-xs font-medium text-emerald-600 hover:underline dark:text-emerald-400"
-                        onClick={() => void markPaid(inv.id, inv.totalAmount)}
+                        onClick={() => void markPaid(invoice.id, invoice.totalAmount)}
                       >
                         Uhrazena
                       </button>
                     )}
-                    <Link href={`/invoices/${inv.id}`} className={linkAction}>Upravit</Link>
-                    <a href={apiUrl(`/api/invoices/${inv.id}/pdf`)} target="_blank" rel="noreferrer" className={linkMuted}>PDF</a>
-                    <a href={apiUrl(`/api/invoices/${inv.id}/csv`)} download className={linkMuted}>CSV</a>
-                    <button type="button" className={linkDanger} onClick={() => void del(inv.id)}>Smazat</button>
+                    <Link href={`/invoices/${invoice.id}`} className={linkAction}>
+                      Upravit
+                    </Link>
+                    <a href={apiUrl(`/api/invoices/${invoice.id}/pdf`)} target="_blank" rel="noreferrer" className={linkMuted}>
+                      PDF
+                    </a>
+                    <a href={apiUrl(`/api/invoices/${invoice.id}/csv`)} download className={linkMuted}>
+                      CSV
+                    </a>
+                    <button type="button" className={linkDanger} onClick={() => void del(invoice.id)}>
+                      Smazat
+                    </button>
                   </td>
                 </tr>
               ))
@@ -238,81 +227,64 @@ export default function InvoicesPage() {
       </div>
 
       <Modal
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
+        open={blankOpen}
+        onClose={() => setBlankOpen(false)}
         title="Nová faktura"
-        size="lg"
+        size="md"
         footer={
           <>
-            <button type="button" onClick={() => setCreateOpen(false)} className={btnSecondary}>Zrušit</button>
-            <button type="button" onClick={() => void submitCreate()} className={btnPrimary}>Vytvořit a upravit</button>
+            <button type="button" onClick={() => setBlankOpen(false)} className={btnSecondary}>
+              Zrušit
+            </button>
+            <button type="button" onClick={() => void createBlank()} className={btnPrimary}>
+              Otevřít
+            </button>
           </>
         }
       >
-        {msg && createOpen && <StatusBanner message={msg} />}
-        <div className="mb-4 flex flex-wrap gap-2">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => { setTab(t.id); setSel([]); setMsg(null); }}
-              className={`rounded-md px-3 py-1.5 text-sm ${tab === t.id ? "bg-amber-600 text-zinc-900 dark:text-zinc-950" : btnSecondary}`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="mb-4 flex flex-wrap gap-3">
+        {msg && blankOpen && <StatusBanner message={msg} />}
+        <div className="space-y-3">
           <label className={labelClass}>
-            Splatnost (dny)
-            <input type="number" className={`${inputClass} w-24`} value={dueDays} onChange={(e) => setDueDays(parseInt(e.target.value, 10) || 14)} />
-          </label>
-          <label className={labelClass}>
-            Platba
-            <input className={inputClass} value={payment} onChange={(e) => setPayment(e.target.value)} />
-          </label>
-          <label className={labelClass}>
-            Prefix čísla
-            <input className={`${inputClass} w-28`} value={prefix} onChange={(e) => setPrefix(e.target.value)} placeholder="volitelné" />
-          </label>
-          {tab !== "blank" && (
-            <label className="flex items-end gap-2 pb-1 text-sm text-zinc-600 dark:text-zinc-300">
-              <input type="checkbox" checked={detailed} onChange={(e) => setDetailed(e.target.checked)} />
-              Detailní řádky
-            </label>
-          )}
-        </div>
-
-        {tab === "blank" ? (
-          <label className={labelClass}>
-            Odběratel *
+            Odběratel
             <div className="mt-1">
               <CustomerSelect customers={customers} value={blankCustomer} onChange={setBlankCustomer} />
             </div>
           </label>
-        ) : (
-          <div className="max-h-48 overflow-y-auto rounded border border-zinc-200 dark:border-zinc-800">
-            {sourceList.map((row) => (
-              <label key={row.id} className="flex cursor-pointer items-center gap-2 border-b border-zinc-200 px-2 py-1.5 text-sm hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-800/50">
-                <input
-                  type="checkbox"
-                  checked={sel.includes(row.id)}
-                  onChange={(e) => {
-                    if (e.target.checked) setSel((s) => [...s, row.id]);
-                    else setSel((s) => s.filter((x) => x !== row.id));
-                  }}
-                />
-                <span className="font-mono text-zinc-500">{row.left}</span>
-                <span>{row.right}</span>
-              </label>
-            ))}
-            {sourceList.length === 0 && (
-              <p className="px-2 py-3 text-sm text-zinc-500">Žádné položky k výběru.</p>
-            )}
+          <div className="grid grid-cols-2 gap-3">
+            <label className={labelClass}>
+              Splatnost (dny)
+              <input type="number" className={inputClass} value={dueDays} onChange={(e) => setDueDays(parseInt(e.target.value, 10) || 14)} />
+            </label>
+            <label className={labelClass}>
+              Platba
+              <input className={inputClass} value={payment} onChange={(e) => setPayment(e.target.value)} />
+            </label>
           </div>
-        )}
+        </div>
       </Modal>
+
+      <SourcePickDialog
+        open={source !== null}
+        title={sourceTitle}
+        error={msg && source ? msg : null}
+        items={source ? sourceItems : []}
+        extra={
+          <div className="flex flex-wrap gap-3">
+            <label className={labelClass}>
+              Splatnost (dny)
+              <input type="number" className={`${inputClass} w-24`} value={dueDays} onChange={(e) => setDueDays(parseInt(e.target.value, 10) || 14)} />
+            </label>
+            <label className={labelClass}>
+              Platba
+              <input className={inputClass} value={payment} onChange={(e) => setPayment(e.target.value)} />
+            </label>
+          </div>
+        }
+        onClose={() => setSource(null)}
+        onConfirm={(ids, detailed) => {
+          if (source) void createFrom(source, ids, detailed);
+        }}
+      />
     </div>
   );
 }

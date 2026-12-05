@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBanner } from "@/components/ui/StatusBanner";
 import { apiForm, apiJson, apiVoid, downloadFile } from "@/lib/api";
-import { btnPrimary, btnSecondary } from "@/lib/ui";
+import { btnPrimary, btnSecondary, fieldClass, inputClass, labelClass } from "@/lib/ui";
 import type { AppSettingRow } from "@/lib/types";
 
 type RestoreResponse = {
@@ -19,8 +19,57 @@ type RestoreResponse = {
   };
 };
 
+type Tier = { minPieces: string; discountPercent: string };
+
+const STRUCTURED: { key: string; label: string; type?: "password" | "text" }[] = [
+  { key: "Company.Name", label: "Název firmy" },
+  { key: "Company.Address", label: "Adresa" },
+  { key: "Company.Ico", label: "IČO" },
+  { key: "Company.Dic", label: "DIČ" },
+  { key: "Company.Email", label: "E-mail" },
+  { key: "Company.Phone", label: "Telefon" },
+  { key: "Company.Iban", label: "IBAN" },
+  { key: "Company.Swift", label: "SWIFT" },
+  { key: "Company.BankAccount", label: "Číslo účtu" },
+  { key: "Company.PaymentMethod", label: "Výchozí platba" },
+  { key: "ElectricityPricePerKwh", label: "Elektřina Kč/kWh" },
+  { key: "ModelingHourlyRate", label: "Modelování Kč/h" },
+  { key: "Calculation.DefaultSlicingFeePerModel", label: "Příprava dat Kč" },
+  { key: "Calculation.PostProcessingHourlyRate", label: "Dokončení Kč/h" },
+  { key: "Finance.CurrencyCode", label: "Měna" },
+  { key: "Finance.CurrencySymbol", label: "Symbol měny" },
+  { key: "Finance.DefaultVatRatePercent", label: "DPH %" },
+  { key: "Company.DocumentVisualStyle", label: "Vzhled dokladů" },
+  { key: "Ai.Gemini.ApiKey", label: "Gemini API klíč", type: "password" },
+  { key: "Ai.Gemini.Model", label: "Gemini model" },
+  { key: "Ai.Fallback.Endpoint", label: "Záložní endpoint" },
+  { key: "Ai.Fallback.Model", label: "Záložní model" },
+  { key: "PurchaseInvoice.MatchAutoThreshold", label: "Automatické párování od %" },
+  { key: "PurchaseInvoice.MatchSuggestThreshold", label: "Návrh párování od %" },
+];
+
+const STRUCTURED_KEYS = new Set([...STRUCTURED.map((field) => field.key), "Calculation.QuantityDiscountTiers"]);
+
+function parseTiers(raw: string | undefined): Tier[] {
+  if (!raw?.trim()) return [{ minPieces: "1", discountPercent: "0" }];
+  const tiers: Tier[] = [];
+  for (const part of raw.split(";")) {
+    const idx = part.indexOf(":");
+    if (idx <= 0) continue;
+    tiers.push({ minPieces: part.slice(0, idx).trim(), discountPercent: part.slice(idx + 1).trim() });
+  }
+  return tiers.length ? tiers : [{ minPieces: "1", discountPercent: "0" }];
+}
+
+function formatTiers(tiers: Tier[]) {
+  return tiers
+    .map((tier) => `${tier.minPieces.trim() || "1"}:${tier.discountPercent.trim() || "0"}`)
+    .join(";");
+}
+
 export default function SettingsPage() {
   const [rows, setRows] = useState<AppSettingRow[]>([]);
+  const [tiers, setTiers] = useState<Tier[]>([{ minPieces: "1", discountPercent: "0" }]);
   const [msg, setMsg] = useState<string | null>(null);
   const [msgVariant, setMsgVariant] = useState<"warning" | "error" | "info" | "success">("info");
   const [backupBusy, setBackupBusy] = useState(false);
@@ -30,7 +79,9 @@ export default function SettingsPage() {
   const load = useCallback(async () => {
     setMsg(null);
     try {
-      setRows(await apiJson<AppSettingRow[]>("/api/settings"));
+      const next = await apiJson<AppSettingRow[]>("/api/settings");
+      setRows(next);
+      setTiers(parseTiers(next.find((row) => row.key === "Calculation.QuantityDiscountTiers")?.value));
     } catch (e) {
       setMsgVariant("error");
       setMsg(e instanceof Error ? e.message : "Chyba");
@@ -41,12 +92,31 @@ export default function SettingsPage() {
     void load();
   }, [load]);
 
+  function setVal(key: string, value: string) {
+    setRows((current) => {
+      if (current.some((row) => row.key === key)) {
+        return current.map((row) => (row.key === key ? { ...row, value } : row));
+      }
+      return [...current, { key, value }];
+    });
+  }
+
+  function updateTiers(next: Tier[]) {
+    setTiers(next);
+    setVal("Calculation.QuantityDiscountTiers", formatTiers(next));
+  }
+
   async function save() {
     setMsg(null);
     try {
+      const payload = rows.some((row) => row.key === "Calculation.QuantityDiscountTiers")
+        ? rows.map((row) =>
+            row.key === "Calculation.QuantityDiscountTiers" ? { ...row, value: formatTiers(tiers) } : row
+          )
+        : [...rows, { key: "Calculation.QuantityDiscountTiers", value: formatTiers(tiers) }];
       await apiVoid("/api/settings", {
         method: "PUT",
-        body: JSON.stringify(rows),
+        body: JSON.stringify(payload),
       });
       setMsgVariant("success");
       setMsg("Nastavení uloženo.");
@@ -74,13 +144,7 @@ export default function SettingsPage() {
   }
 
   async function restoreBackup(file: File) {
-    if (
-      !confirm(
-        "Obnovit ze zálohy přepíše aktuální databázi a datovou složku aplikace.\n\nPokračovat?"
-      )
-    ) {
-      return;
-    }
+    if (!confirm("Obnovit ze zálohy přepíše aktuální databázi a datovou složku aplikace.\n\nPokračovat?")) return;
     setRestoreBusy(true);
     setMsg(null);
     try {
@@ -88,9 +152,9 @@ export default function SettingsPage() {
       fd.append("file", file);
       const res = await apiForm<RestoreResponse>("/api/backup/restore", fd);
       setMsgVariant("success");
-      const m = res.manifest;
-      const detail = m
-        ? ` Záloha z ${new Date(m.createdAt).toLocaleString("cs-CZ")} — ${m.customers} zákazníků, ${m.calculations} kalkulací, ${m.invoices} faktur.`
+      const manifest = res.manifest;
+      const detail = manifest
+        ? ` Záloha z ${new Date(manifest.createdAt).toLocaleString("cs-CZ")} — ${manifest.customers} zákazníků, ${manifest.calculations} kalkulací, ${manifest.invoices} faktur.`
         : "";
       setMsg(res.message + detail);
       await load();
@@ -103,52 +167,91 @@ export default function SettingsPage() {
     }
   }
 
-  function setVal(key: string, value: string) {
-    setRows((r) => {
-      if (r.some((x) => x.key === key)) {
-        return r.map((x) => (x.key === key ? { ...x, value } : x));
-      }
-      return [...r, { key, value }];
+  const advanced = rows.filter((row) => !STRUCTURED_KEYS.has(row.key));
+
+  function fields(keys: string[]) {
+    return STRUCTURED.filter((field) => keys.includes(field.key)).map((field) => {
+      const row = rows.find((item) => item.key === field.key) ?? { key: field.key, value: "" };
+      return (
+        <label key={field.key} className={labelClass}>
+          {field.label}
+          <input
+            className={inputClass}
+            type={field.type ?? "text"}
+            value={row.value}
+            onChange={(e) => setVal(field.key, e.target.value)}
+          />
+        </label>
+      );
     });
   }
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Nastavení"
-        description="Firemní údaje, AI import, záloha dat a klíče v databázi."
-      />
-
+      <PageHeader title="Nastavení" description="Firma, ceny, doklady, import přijatých faktur a záloha." />
       {msg && <StatusBanner message={msg} variant={msgVariant} />}
 
-      <section className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900/60">
-        <h2 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">Záloha a obnova</h2>
-        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-          Kompletní ZIP záloha obsahuje databázi (<code className="text-xs">printcalc.db</code>),
-          všechna nastavení z aplikace, export datové složky (modely, PDF, exporty) a manifest se
-          souhrnem. Formát je kompatibilní se zálohou z desktopové WPF aplikace.
-        </p>
-        <ul className="mt-2 list-inside list-disc text-xs text-zinc-500">
-          <li>Databáze — zákazníci, kalkulace, nabídky, zakázky, faktury, sklad</li>
-          <li>Nastavení — klíče z tabulky AppSettings (firma, DPH, cesty, AI…)</li>
-          <li>Datová složka — soubory podle <code>App.DataRootPath</code> (bez podsložky Backups)</li>
-        </ul>
-        <div className="mt-4 flex flex-wrap gap-3">
-          <button
-            type="button"
-            disabled={backupBusy || restoreBusy}
-            onClick={() => void createBackup()}
-            className={btnPrimary}
-          >
-            {backupBusy ? "Vytvářím zálohu…" : "Stáhnout kompletní zálohu (ZIP)"}
+      <Section title="Firma">
+        <div className="grid gap-3 md:grid-cols-2">{fields(["Company.Name", "Company.Address", "Company.Ico", "Company.Dic", "Company.Email", "Company.Phone", "Company.Iban", "Company.Swift", "Company.BankAccount", "Company.PaymentMethod"])}</div>
+      </Section>
+
+      <Section title="Ceny">
+        <div className="grid gap-3 md:grid-cols-2">
+          {fields(["ElectricityPricePerKwh", "ModelingHourlyRate", "Calculation.DefaultSlicingFeePerModel", "Calculation.PostProcessingHourlyRate"])}
+        </div>
+        <div className="mt-4 space-y-2">
+          <p className="text-xs text-zinc-500">Množstevní sleva ze subtotalu před marží. Každý řádek platí od uvedeného počtu kusů.</p>
+          {tiers.map((tier, index) => (
+            <div key={index} className="flex flex-wrap items-end gap-2">
+              <label className={labelClass}>
+                Od kusů
+                <input
+                  className={`${inputClass} w-28`}
+                  value={tier.minPieces}
+                  onChange={(e) => updateTiers(tiers.map((item, i) => (i === index ? { ...item, minPieces: e.target.value } : item)))}
+                />
+              </label>
+              <label className={labelClass}>
+                Sleva %
+                <input
+                  className={`${inputClass} w-28`}
+                  value={tier.discountPercent}
+                  onChange={(e) => updateTiers(tiers.map((item, i) => (i === index ? { ...item, discountPercent: e.target.value } : item)))}
+                />
+              </label>
+              {tiers.length > 1 && (
+                <button type="button" className={btnSecondary} onClick={() => updateTiers(tiers.filter((_, i) => i !== index))}>
+                  Odebrat
+                </button>
+              )}
+            </div>
+          ))}
+          <button type="button" className={btnSecondary} onClick={() => updateTiers([...tiers, { minPieces: "", discountPercent: "" }])}>
+            Přidat pásmo
           </button>
-          <button
-            type="button"
-            disabled={backupBusy || restoreBusy}
-            onClick={() => restoreInputRef.current?.click()}
-            className={btnSecondary}
-          >
-            {restoreBusy ? "Obnovuji…" : "Obnovit ze zálohy…"}
+        </div>
+      </Section>
+
+      <Section title="Doklady">
+        <div className="grid gap-3 md:grid-cols-2">{fields(["Finance.CurrencyCode", "Finance.CurrencySymbol", "Finance.DefaultVatRatePercent", "Company.DocumentVisualStyle"])}</div>
+      </Section>
+
+      <Section title="Import přijatých faktur">
+        <div className="grid gap-3 md:grid-cols-2">
+          {fields(["Ai.Gemini.ApiKey", "Ai.Gemini.Model", "Ai.Fallback.Endpoint", "Ai.Fallback.Model", "PurchaseInvoice.MatchAutoThreshold", "PurchaseInvoice.MatchSuggestThreshold"])}
+        </div>
+      </Section>
+
+      <Section title="Záloha a obnova">
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          ZIP obsahuje databázi, nastavení a datovou složku. Stejný formát používá desktopová aplikace.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <button type="button" disabled={backupBusy || restoreBusy} onClick={() => void createBackup()} className={btnPrimary}>
+            {backupBusy ? "Vytvářím zálohu…" : "Stáhnout zálohu"}
+          </button>
+          <button type="button" disabled={backupBusy || restoreBusy} onClick={() => restoreInputRef.current?.click()} className={btnSecondary}>
+            {restoreBusy ? "Obnovuji…" : "Obnovit ze zálohy"}
           </button>
           <input
             ref={restoreInputRef}
@@ -161,85 +264,43 @@ export default function SettingsPage() {
             }}
           />
         </div>
-        <p className="mt-3 text-xs text-amber-700 dark:text-amber-300/90">
-          Po obnově doporučujeme restartovat backend (<code>npm run dev</code>) a obnovit stránku v
-          prohlížeči.
-        </p>
-      </section>
+      </Section>
 
-      <section className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
-        <h2 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">Množstevní sleva (kalkulace)</h2>
-        <p className="mt-1 text-xs text-zinc-500">
-          Pásma automatické slevy ze subtotalu před marží. Formát:{" "}
-          <code className="text-[11px]">minKs:sleva%;minKs:sleva%</code> — např.{" "}
-          <code className="text-[11px]">1:0;5:5;20:12</code> (od 5 ks 5&nbsp;%, od 20 ks 12&nbsp;%).
-        </p>
-        <label className="mt-3 block text-xs text-zinc-500">
-          Calculation.QuantityDiscountTiers
-          <input
-            className="mt-1 w-full rounded border border-zinc-300 bg-white px-2 py-1.5 font-mono text-sm dark:border-zinc-700 dark:bg-zinc-950"
-            value={rows.find((x) => x.key === "Calculation.QuantityDiscountTiers")?.value ?? "1:0;5:5;20:12"}
-            onChange={(e) => setVal("Calculation.QuantityDiscountTiers", e.target.value)}
-            placeholder="1:0;5:5;20:12"
-          />
-        </label>
-      </section>
-
-      <section className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
-        <h2 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">AI / Import přijatých FA</h2>
-        <p className="mt-1 text-xs text-zinc-500">
-          Gemini API klíč (free tier), volitelný OpenAI-compatible fallback (Ollama) a prahy auto-párování.
-        </p>
-        <div className="mt-3 grid gap-2 md:grid-cols-2">
-          {["Ai.Gemini.ApiKey", "Ai.Gemini.Model", "Ai.Fallback.Endpoint", "Ai.Fallback.Model", "PurchaseInvoice.MatchAutoThreshold", "PurchaseInvoice.MatchSuggestThreshold"].map((key) => {
-            const row = rows.find((x) => x.key === key) ?? { key, value: "" };
-            return (
-              <label key={key} className="block text-xs text-zinc-500">
-                {key}
-                <input
-                  className="mt-1 w-full rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-1 text-sm"
-                  type={key.includes("ApiKey") ? "password" : "text"}
-                  value={row.value}
-                  onChange={(e) => setVal(key, e.target.value)}
-                />
-              </label>
-            );
-          })}
-        </div>
-      </section>
-      <button
-        type="button"
-        onClick={() => void save()}
-        className={btnPrimary}
-      >
-        Uložit vše
+      <button type="button" onClick={() => void save()} className={btnPrimary}>
+        Uložit nastavení
       </button>
-      <div className="max-h-[calc(100vh-12rem)] overflow-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
-        <table className="w-full text-left text-sm">
-          <thead className="sticky top-0 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 text-xs uppercase text-zinc-500">
-            <tr>
-              <th className="px-3 py-2">Klíč</th>
-              <th className="px-3 py-2">Hodnota</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-            {rows.map((row) => (
-              <tr key={row.key}>
-                <td className="whitespace-nowrap px-3 py-1 font-mono text-xs text-zinc-500">
-                  {row.key}
-                </td>
-                <td className="px-2 py-1">
-                  <input
-                    className="w-full min-w-[12rem] rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-1 text-sm text-zinc-900 dark:text-zinc-100"
-                    value={row.value}
-                    onChange={(e) => setVal(row.key, e.target.value)}
-                  />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+
+      <details className="rounded-xl border border-line p-4">
+        <summary className="cursor-pointer text-sm font-semibold text-ink">Pokročilé klíče</summary>
+        <p className="mt-2 text-xs text-zinc-500">Cesty, vzhled aplikace a ostatní hodnoty, které nemají vlastní pole výše.</p>
+        <div className="mt-3 max-h-80 overflow-auto rounded-lg border border-line">
+          <table className="w-full text-left text-sm">
+            <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+              {advanced.map((row) => (
+                <tr key={row.key}>
+                  <td className="whitespace-nowrap px-3 py-1 font-mono text-xs text-zinc-500">{row.key}</td>
+                  <td className="px-2 py-1">
+                    <input
+                      className={fieldClass}
+                      value={row.value}
+                      onChange={(e) => setVal(row.key, e.target.value)}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
     </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-xl border border-line p-4">
+      <h2 className="mb-3 text-sm font-semibold text-ink">{title}</h2>
+      {children}
+    </section>
   );
 }

@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { PurchaseInvoiceList } from "@/components/PurchaseInvoiceList";
 import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBanner } from "@/components/ui/StatusBanner";
@@ -58,7 +59,7 @@ export default function FilamentsPage() {
   const [stocks, setStocks] = useState<Stock[]>([]);
   const [movements, setMovements] = useState<Movement[]>([]);
   const [alerts, setAlerts] = useState<StockAlert[]>([]);
-  const [tab, setTab] = useState<"types" | "stock" | "movements">("types");
+  const [tab, setTab] = useState<"stock" | "types" | "movements" | "purchases">("stock");
   const [msg, setMsg] = useState<string | null>(null);
   const [modal, setModal] = useState<ModalKind>(null);
 
@@ -333,15 +334,16 @@ export default function FilamentsPage() {
   const tabButtons = (
     <div className="flex flex-wrap gap-2">
       {([
-        ["types", "Typy"],
-        ["stock", "Sklad"],
-        ["movements", "Pohyby"],
+        ["stock", "Šarže"],
+        ["types", "Katalog"],
+        ["movements", "Historie"],
+        ["purchases", "Přijaté faktury"],
       ] as const).map(([k, label]) => (
         <button
           key={k}
           type="button"
           onClick={() => setTab(k)}
-          className={`rounded-md px-3 py-1.5 text-sm ${tab === k ? "bg-amber-600 text-zinc-900 dark:text-zinc-950" : btnSecondary}`}
+          className={`rounded-lg px-3 py-1.5 text-sm transition-colors duration-150 ${tab === k ? "bg-accent text-accent-ink" : btnSecondary}`}
         >
           {label}
         </button>
@@ -351,7 +353,7 @@ export default function FilamentsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Filamenty a sklad" description="Typy materiálu, skladové karty a pohyby.">
+      <PageHeader title="Sklad" description="Šarže na skladě. Katalog materiálu, historie pohybů a přijaté faktury jsou záložky.">
         {tab === "types" && (
           <button type="button" onClick={() => setModal("type")} className={btnPrimary}>
             + Nový typ
@@ -409,7 +411,7 @@ export default function FilamentsPage() {
                 </tr>
               ) : (
                 types.map((t) => (
-                  <tr key={t.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-900/50">
+                  <tr key={t.id} className="hover:bg-[var(--row-hover)]">
                     <td className="px-3 py-2 font-medium text-zinc-800 dark:text-zinc-200">{t.name}</td>
                     <td className="px-3 py-2 text-zinc-500">{t.manufacturer ?? "—"}</td>
                     <td className="px-3 py-2 text-zinc-500">{t.averagePricePerKg.toFixed(2)}</td>
@@ -453,7 +455,7 @@ export default function FilamentsPage() {
                 </tr>
               ) : (
                 stocks.map((s) => (
-                  <tr key={s.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-900/50">
+                  <tr key={s.id} className="hover:bg-[var(--row-hover)]">
                     <td className="px-3 py-2">{s.filamentTypeName}</td>
                     <td className="px-3 py-2">{s.remainingWeightKg}</td>
                     <td className="px-3 py-2 text-zinc-500">{s.purchasePricePerKg.toFixed(2)}</td>
@@ -502,6 +504,8 @@ export default function FilamentsPage() {
           </table>
         </div>
       )}
+
+      {tab === "purchases" && <PurchaseInvoiceList />}
 
       <Modal
         open={modal === "type"}

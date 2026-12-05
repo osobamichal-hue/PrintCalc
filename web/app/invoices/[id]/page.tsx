@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { CustomerSelect } from "@/components/CustomerSelect";
+import { DocumentChain } from "@/components/DocumentChain";
 import { apiJson, apiVoid } from "@/lib/api";
+import { INVOICE_STATUS } from "@/lib/status";
+import { btnPrimary, fieldClass, inputClass, linkAction } from "@/lib/ui";
 import type { Lookups } from "@/lib/types";
 
 type Line = {
@@ -35,13 +38,6 @@ type Detail = {
 };
 
 const statuses = ["Draft", "Issued", "Paid", "Overdue", "Cancelled"] as const;
-const STATUS_LABELS: Record<string, string> = {
-  Draft: "Koncept",
-  Issued: "Vystaveno",
-  Paid: "Uhrazeno",
-  Overdue: "Po splatnosti",
-  Cancelled: "Zrušeno",
-};
 
 export default function InvoiceDetailPage() {
   const params = useParams();
@@ -153,7 +149,7 @@ export default function InvoiceDetailPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">Faktura {data.number}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">Faktura {data.number}</h1>
         <div className="flex flex-wrap items-center gap-2">
           {data.status !== "Paid" && data.status !== "Cancelled" && (
             <button
@@ -164,18 +160,19 @@ export default function InvoiceDetailPage() {
               FA uhrazena
             </button>
           )}
-          <Link href="/invoices" className="text-sm text-sky-400 hover:underline">
+          <Link href="/invoices" className={linkAction}>
             ← Seznam
           </Link>
         </div>
       </div>
+      <DocumentChain kind="invoice" id={data.id} />
       {msg && (
         <div className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
           {msg}
         </div>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="text-xs text-zinc-500">
+        <label className="text-[13px] text-muted">
           Odběratel
           <div className="mt-1">
             <CustomerSelect
@@ -190,25 +187,25 @@ export default function InvoiceDetailPage() {
             />
           </div>
         </label>
-        <label className="text-xs text-zinc-500">
+        <label className="text-[13px] text-muted">
           Stav
           <select
-            className="mt-1 w-full rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-1.5 text-sm"
+            className={inputClass}
             value={data.status}
             onChange={(e) => setData({ ...data, status: e.target.value })}
           >
             {statuses.map((s) => (
               <option key={s} value={s}>
-                {STATUS_LABELS[s] ?? s}
+                {INVOICE_STATUS[s]}
               </option>
             ))}
           </select>
         </label>
-        <label className="text-xs text-zinc-500">
+        <label className="text-[13px] text-muted">
           Uhrazeno (Kč)
           <input
             type="number"
-            className="mt-1 w-full rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-1.5 text-sm"
+            className={inputClass}
             value={data.paidAmount}
             onChange={(e) =>
               setData({
@@ -218,10 +215,10 @@ export default function InvoiceDetailPage() {
             }
           />
         </label>
-        <label className="text-xs text-zinc-500">
+        <label className="text-[13px] text-muted">
           Platba
           <input
-            className="mt-1 w-full rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-1.5 text-sm"
+            className={inputClass}
             value={data.paymentMethod ?? ""}
             onChange={(e) =>
               setData({ ...data, paymentMethod: e.target.value || null })
@@ -229,10 +226,10 @@ export default function InvoiceDetailPage() {
           />
         </label>
       </div>
-      <label className="text-xs text-zinc-500">
+      <label className="text-[13px] text-muted">
         Poznámka
         <textarea
-          className="mt-1 w-full rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-1.5 text-sm"
+          className={inputClass}
           rows={2}
           value={data.notes ?? ""}
           onChange={(e) => setData({ ...data, notes: e.target.value || null })}
@@ -240,24 +237,24 @@ export default function InvoiceDetailPage() {
       </label>
       <div className="space-y-2">
         <div className="flex justify-between">
-          <h2 className="text-sm font-medium text-zinc-500 dark:text-zinc-400">Řádky (bez DPH)</h2>
-          <button type="button" onClick={addLine} className="text-xs text-sky-400">
+          <h2 className="text-sm font-medium text-muted">Řádky (bez DPH)</h2>
+          <button type="button" onClick={addLine} className={linkAction}>
             + řádek
           </button>
         </div>
         {data.lines.map((l, i) => (
           <div
             key={l.id}
-            className="grid gap-2 rounded border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/40 p-2 sm:grid-cols-12"
+            className="grid gap-2 rounded-lg border border-line bg-wash p-2 sm:grid-cols-12"
           >
             <input
-              className="sm:col-span-4 rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-1 text-sm"
+              className={`sm:col-span-4 ${fieldClass}`}
               value={l.description}
               onChange={(e) => updateLine(i, { description: e.target.value })}
             />
             <input
               type="number"
-              className="sm:col-span-2 rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-1 text-sm"
+              className={`sm:col-span-2 ${fieldClass}`}
               value={l.quantity}
               onChange={(e) =>
                 updateLine(i, { quantity: parseFloat(e.target.value) || 0 })
@@ -265,7 +262,7 @@ export default function InvoiceDetailPage() {
             />
             <input
               type="number"
-              className="sm:col-span-2 rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-1 text-sm"
+              className={`sm:col-span-2 ${fieldClass}`}
               value={l.unitPrice}
               onChange={(e) =>
                 updateLine(i, { unitPrice: parseFloat(e.target.value) || 0 })
@@ -274,7 +271,7 @@ export default function InvoiceDetailPage() {
             <input
               type="number"
               title="DPH %"
-              className="sm:col-span-2 rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-1 text-sm"
+              className={`sm:col-span-2 ${fieldClass}`}
               value={l.taxRatePercent}
               onChange={(e) =>
                 updateLine(i, {
@@ -282,7 +279,7 @@ export default function InvoiceDetailPage() {
                 })
               }
             />
-            <span className="sm:col-span-1 self-center text-sm text-zinc-500 dark:text-zinc-400">
+            <span className="sm:col-span-1 self-center text-sm text-muted">
               {l.lineTotal}
             </span>
             <button
@@ -298,7 +295,7 @@ export default function InvoiceDetailPage() {
       <button
         type="button"
         onClick={() => void save()}
-        className="rounded-md bg-amber-600 px-4 py-2 text-sm font-medium text-zinc-900 dark:text-zinc-950"
+        className={btnPrimary}
       >
         Uložit
       </button>

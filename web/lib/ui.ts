@@ -1,30 +1,30 @@
-export const inputClass =
-  "mt-1 w-full rounded border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100";
+export const fieldClass =
+  "h-9 w-full rounded-lg border border-line bg-paper px-2.5 text-sm text-ink outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/30";
 
-export const labelClass = "block text-xs text-zinc-500";
+export const inputClass = `mt-1 ${fieldClass}`;
+
+export const labelClass = "block text-[13px] text-muted";
 
 export const btnPrimary =
-  "rounded-md bg-amber-600 px-4 py-2 text-sm font-medium text-zinc-900 hover:bg-amber-500 dark:text-zinc-950";
+  "rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-ink transition-colors duration-150 hover:brightness-110";
 
 export const btnSecondary =
-  "rounded-md border border-zinc-300 px-3 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100 dark:border-zinc-600 dark:text-zinc-300 dark:hover:bg-zinc-800";
+  "rounded-lg border border-line bg-paper px-3 py-1.5 text-sm text-ink transition-colors duration-150 hover:bg-wash";
 
 export const btnDanger =
-  "rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-500";
+  "rounded-lg border border-line bg-paper px-3 py-1.5 text-sm text-muted transition-colors duration-150 hover:border-red-600 hover:text-red-600";
 
-export const tableWrap =
-  "overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800";
+export const tableWrap = "overflow-x-auto rounded-lg border border-line";
 
 export const tableHead =
-  "border-b border-zinc-200 bg-zinc-100 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/80";
+  "border-b border-line bg-wash text-[11px] uppercase tracking-wide text-muted";
 
-export const tableBody = "divide-y divide-zinc-200 dark:divide-zinc-800";
+export const tableBody = "divide-y divide-line";
 
-export const linkAction =
-  "text-xs text-sky-600 hover:underline dark:text-sky-400";
+export const rowHover = "transition-colors duration-150 hover:bg-[var(--row-hover)]";
 
-export const linkMuted =
-  "text-xs text-zinc-500 hover:underline dark:text-zinc-400";
+export const linkAction = "text-xs text-accent hover:underline";
 
-export const linkDanger =
-  "text-xs text-red-500 hover:underline dark:text-red-400";
+export const linkMuted = "text-xs text-muted hover:text-ink hover:underline";
+
+export const linkDanger = "text-xs text-muted hover:text-red-600 hover:underline";

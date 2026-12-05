@@ -166,19 +166,19 @@ export function Modal({ open, onClose, title, children, footer, size = "lg" }: P
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="pointer-events-auto fixed flex flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-600 dark:bg-zinc-900"
+        className="pointer-events-auto fixed flex flex-col overflow-hidden rounded-xl border border-line bg-paper shadow-md"
         style={{ left: pos.x, top: pos.y, width: dim.w, height: dim.h }}
         onClick={(e) => e.stopPropagation()}
       >
         <div
-          className="flex shrink-0 cursor-grab items-start justify-between gap-3 border-b border-zinc-200 bg-zinc-50 px-4 py-3 active:cursor-grabbing dark:border-zinc-700 dark:bg-zinc-800/80"
+          className="flex shrink-0 cursor-grab items-start justify-between gap-3 border-b border-line bg-wash px-4 py-3 active:cursor-grabbing"
           onPointerDown={startDrag}
         >
           <div className="flex min-w-0 items-center gap-2 select-none">
             <span className="text-zinc-400" aria-hidden>
               ⠿
             </span>
-            <h2 id={titleId} className="truncate text-lg font-medium text-zinc-900 dark:text-zinc-100">
+            <h2 id={titleId} className="truncate text-lg font-medium text-ink">
               {title}
             </h2>
           </div>
@@ -195,7 +195,7 @@ export function Modal({ open, onClose, title, children, footer, size = "lg" }: P
         <div className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
 
         {footer && (
-          <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-zinc-200 bg-zinc-50/80 px-4 py-3 dark:border-zinc-700 dark:bg-zinc-900/80">
+          <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-line bg-wash px-4 py-3">
             {footer}
           </div>
         )}

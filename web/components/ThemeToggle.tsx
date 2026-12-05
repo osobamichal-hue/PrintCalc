@@ -9,14 +9,11 @@ export function ThemeToggle({ className }: { className?: string }) {
     <button
       type="button"
       onClick={toggleTheme}
-      className={
-        className ??
-        "rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
-      }
+      className={`rounded-lg border border-line bg-paper px-2.5 py-1.5 text-sm text-ink transition-colors duration-150 hover:bg-wash ${className ?? ""}`}
       aria-label={theme === "dark" ? "Světlý režim" : "Tmavý režim"}
       title={theme === "dark" ? "Světlý režim" : "Tmavý režim"}
     >
-      {theme === "dark" ? "☀ Světlý" : "☾ Tmavý"}
+      {theme === "dark" ? "☀" : "☾"}
     </button>
   );
 }
