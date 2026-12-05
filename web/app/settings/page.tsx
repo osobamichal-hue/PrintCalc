@@ -237,7 +237,7 @@ export default function SettingsPage() {
           {fields(["ElectricityPricePerKwh", "ModelingHourlyRate", "Calculation.DefaultSlicingFeePerModel", "Calculation.PostProcessingHourlyRate"])}
         </div>
         <div className="mt-4 space-y-2">
-          <p className="text-xs text-zinc-500">Množstevní sleva ze subtotalu před marží. Každý řádek platí od uvedeného počtu kusů.</p>
+          <p className="text-xs text-muted">Množstevní sleva ze subtotalu před marží. Každý řádek platí od uvedeného počtu kusů.</p>
           {tiers.map((tier, index) => (
             <div key={index} className="flex flex-wrap items-end gap-2">
               <label className={labelClass}>
@@ -338,7 +338,7 @@ export default function SettingsPage() {
       </Section>
 
       <Section title="Záloha a obnova">
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="text-sm text-muted">
           ZIP obsahuje databázi, nastavení a datovou složku. Stejný formát používá desktopová aplikace.
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
@@ -367,13 +367,13 @@ export default function SettingsPage() {
 
       <details className="rounded-xl border border-line p-4">
         <summary className="cursor-pointer text-sm font-semibold text-ink">Pokročilé klíče</summary>
-        <p className="mt-2 text-xs text-zinc-500">Cesty, vzhled aplikace a ostatní hodnoty, které nemají vlastní pole výše.</p>
+        <p className="mt-2 text-xs text-muted">Cesty, vzhled aplikace a ostatní hodnoty, které nemají vlastní pole výše.</p>
         <div className="mt-3 max-h-80 overflow-auto rounded-lg border border-line">
           <table className="w-full text-left text-sm">
             <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
               {advanced.map((row) => (
                 <tr key={row.key}>
-                  <td className="whitespace-nowrap px-3 py-1 font-mono text-xs text-zinc-500">{row.key}</td>
+                  <td className="whitespace-nowrap px-3 py-1 font-mono text-xs text-muted">{row.key}</td>
                   <td className="px-2 py-1">
                     <input
                       className={fieldClass}

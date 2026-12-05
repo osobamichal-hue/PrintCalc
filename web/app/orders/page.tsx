@@ -13,7 +13,7 @@ import { StatusBanner } from "@/components/ui/StatusBanner";
 import { apiJson, apiVoid } from "@/lib/api";
 import { documentHeading } from "@/lib/documents";
 import { ORDER_STATUS } from "@/lib/status";
-import { btnPrimary, btnSecondary, labelClass, linkAction, linkDanger, linkMuted, tableBody, tableHead, tableWrap } from "@/lib/ui";
+import { btnPrimary, btnSecondary, cardClass, labelClass, linkAction, linkDanger, linkMuted, tableBody, tableHead, tableWrap } from "@/lib/ui";
 import type { Lookups } from "@/lib/types";
 
 type OrderRow = {
@@ -25,9 +25,21 @@ type OrderRow = {
   status: string;
   totalAmount: number;
   createdAt: string;
+  dueDate: string | null;
+  printerId: number | null;
+  scheduledStart: string | null;
 };
 
 type QuotePick = { id: number; number: string; title: string; customerId: number; totalAmount: number };
+type ScheduleJob = {
+  orderId: number;
+  number: string;
+  title: string;
+  customerName: string;
+  printerName: string | null;
+  start: string;
+  hours: number;
+};
 
 export default function OrdersPage() {
   const router = useRouter();
@@ -38,18 +50,22 @@ export default function OrdersPage() {
   const [pickOpen, setPickOpen] = useState(false);
   const [blankCustomer, setBlankCustomer] = useState<number | "">("");
   const [msg, setMsg] = useState<string | null>(null);
+  const [view, setView] = useState<"board" | "list" | "calendar">("board");
+  const [jobs, setJobs] = useState<ScheduleJob[]>([]);
 
   const load = useCallback(async () => {
     setMsg(null);
     try {
-      const [orders, quoteRows, lookups] = await Promise.all([
+      const [orders, quoteRows, lookups, schedule] = await Promise.all([
         apiJson<OrderRow[]>("/api/orders"),
         apiJson<QuotePick[]>("/api/quotes"),
         apiJson<Lookups>("/api/lookups"),
+        apiJson<ScheduleJob[]>("/api/print-schedule?days=4"),
       ]);
       setItems(orders);
       setQuotes(quoteRows);
       setCustomers(lookups.customers);
+      setJobs(schedule);
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Chyba");
     }
@@ -105,7 +121,10 @@ export default function OrdersPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Zakázky" description="Zakázka může vzniknout sama, nebo převzetím řádků z nabídky.">
+      <PageHeader
+        title="Zakázky"
+        description={`${items.filter((row) => row.status !== "Completed" && row.status !== "Cancelled").length} aktivních`}
+      >
         <SplitButton
           label="Nová zakázka"
           onClick={() => {
@@ -127,6 +146,58 @@ export default function OrdersPage() {
 
       {msg && !blankOpen && !pickOpen && <StatusBanner message={msg} />}
 
+      <div className="flex gap-2">
+        <button type="button" onClick={() => setView("board")} className={view === "board" ? btnPrimary : btnSecondary}>
+          Nástěnka
+        </button>
+        <button type="button" onClick={() => setView("list")} className={view === "list" ? btnPrimary : btnSecondary}>
+          Seznam
+        </button>
+        <button type="button" onClick={() => setView("calendar")} className={view === "calendar" ? btnPrimary : btnSecondary}>
+          Kalendář
+        </button>
+      </div>
+
+      {view === "calendar" ? (
+        <PrintCalendar jobs={jobs} />
+      ) : view === "board" ? (
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          {(["Draft", "Confirmed", "InProduction", "Completed"] as const).map((status) => {
+            const rows = items.filter((order) => order.status === status);
+            return (
+              <section key={status} className="min-w-0">
+                <h2 className="mb-2 flex items-center justify-between text-sm font-medium text-ink">
+                  {ORDER_STATUS[status]}
+                  <span className="text-xs text-muted">{rows.length}</span>
+                </h2>
+                <div className="space-y-2">
+                  {rows.length === 0 && <p className="text-xs text-muted">Žádná</p>}
+                  {rows.map((order) => (
+                    <Link
+                      key={order.id}
+                      href={`/orders/${order.id}`}
+                      className={`${cardClass} block p-3 [content-visibility:auto] transition-colors duration-150 hover:border-accent`}
+                    >
+                      <div className="font-display text-sm font-semibold text-ink">{documentHeading("order", order.number)}</div>
+                      <div className="mt-1 text-sm text-ink">{order.title}</div>
+                      {order.dueDate && (
+                        <div className={`mt-1 text-xs ${new Date(order.dueDate) < new Date() ? "text-accent-text" : "text-muted"}`}>
+                          {new Date(order.dueDate) < new Date() ? "Po termínu " : "do "}
+                          {new Date(order.dueDate).toLocaleDateString("cs-CZ")}
+                        </div>
+                      )}
+                      <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted">
+                        <span className="truncate">{order.customerName}</span>
+                        <span className="font-display tabular-nums text-ink">{order.totalAmount} Kč</span>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      ) : (
       <div className={tableWrap}>
         <table className="w-full text-left text-sm">
           <thead className={tableHead}>
@@ -142,16 +213,16 @@ export default function OrdersPage() {
           <tbody className={tableBody}>
             {items.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-3 py-8 text-center text-zinc-500">
+                <td colSpan={6} className="px-3 py-8 text-center text-muted">
                   Žádné zakázky.
                 </td>
               </tr>
             ) : (
               items.map((order) => (
                 <tr key={order.id} className="hover:bg-[var(--row-hover)]">
-                  <td className="px-3 py-2 font-mono text-zinc-500">{documentHeading("order", order.number)}</td>
-                  <td className="px-3 py-2 text-zinc-800 dark:text-zinc-200">{order.title}</td>
-                  <td className="px-3 py-2 text-zinc-500">{order.customerName}</td>
+                  <td className="px-3 py-2 font-mono text-muted">{documentHeading("order", order.number)}</td>
+                  <td className="px-3 py-2 text-ink">{order.title}</td>
+                  <td className="px-3 py-2 text-muted">{order.customerName}</td>
                   <td className="px-3 py-2">
                     <StatusChip status={order.status} label={ORDER_STATUS[order.status] ?? order.status} />
                   </td>
@@ -173,6 +244,13 @@ export default function OrdersPage() {
           </tbody>
         </table>
       </div>
+      )}
+
+      {view === "board" && items.some((order) => order.status === "Cancelled") && (
+        <p className="text-sm text-muted">
+          Zrušené zakázky jsou v seznamu: {items.filter((order) => order.status === "Cancelled").length}.
+        </p>
+      )}
 
       <Modal
         open={blankOpen}
@@ -212,6 +290,45 @@ export default function OrdersPage() {
         onClose={() => setPickOpen(false)}
         onConfirm={(ids, detailed) => void createFromQuotes(ids, detailed)}
       />
+    </div>
+  );
+}
+
+function PrintCalendar({ jobs }: { jobs: ScheduleJob[] }) {
+  const days = Array.from({ length: 4 }, (_, index) => {
+    const day = new Date();
+    day.setHours(0, 0, 0, 0);
+    day.setDate(day.getDate() + index);
+    return day;
+  });
+  return (
+    <div className="grid gap-3 md:grid-cols-4">
+      {days.map((day) => {
+        const next = new Date(day);
+        next.setDate(day.getDate() + 1);
+        const rows = jobs.filter((job) => {
+          const start = new Date(job.start);
+          const end = new Date(start.getTime() + job.hours * 3600_000);
+          return start < next && end > day;
+        });
+        return (
+          <section key={day.toISOString()}>
+            <h2 className="mb-2 text-sm font-medium text-ink">
+              {day.toLocaleDateString("cs-CZ", { weekday: "short", day: "numeric", month: "numeric" })}
+            </h2>
+            <div className="space-y-2">
+              {rows.length === 0 && <p className="text-xs text-muted">Volno</p>}
+              {rows.map((job) => (
+                <Link key={`${day.toISOString()}-${job.orderId}`} href={`/orders/${job.orderId}`} className={`${cardClass} block p-3`}>
+                  <div className="text-sm font-medium text-ink">{documentHeading("order", job.number)}</div>
+                  <div className="text-xs text-muted">{job.title}</div>
+                  <div className="mt-1 text-xs text-muted">{job.printerName ?? "Bez tiskárny"}</div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        );
+      })}
     </div>
   );
 }

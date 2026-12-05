@@ -147,9 +147,9 @@ export default function ModelsPage() {
           <tbody className={tableBody}>
             {items.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-3 py-8 text-center text-zinc-500">
+                <td colSpan={5} className="px-3 py-8 text-center text-muted">
                   Žádné modely.{" "}
-                  <button type="button" className="text-amber-600 hover:underline dark:text-amber-400" onClick={() => setUploadOpen(true)}>
+                  <button type="button" className="text-accent hover:underline" onClick={() => setUploadOpen(true)}>
                     Nahrát první
                   </button>
                 </td>
@@ -157,15 +157,15 @@ export default function ModelsPage() {
             ) : (
               items.map((m) => (
                 <tr key={m.id} className="hover:bg-[var(--row-hover)]">
-                  <td className="px-3 py-2 font-medium text-zinc-800 dark:text-zinc-200">{m.name}</td>
-                  <td className="px-3 py-2 text-zinc-500">
+                  <td className="px-3 py-2 font-medium text-ink">{m.name}</td>
+                  <td className="px-3 py-2 text-muted">
                     {m.originalFileName} ({m.fileType})
                     <div className="text-xs">{m.estimateSource}</div>
                   </td>
-                  <td className="px-3 py-2 text-zinc-500">
+                  <td className="px-3 py-2 text-muted">
                     {m.estimatedMaterialGrams ?? "—"} g / {m.estimatedPrintHours ?? "—"} h
                   </td>
-                  <td className="px-3 py-2 text-xs text-zinc-500">
+                  <td className="px-3 py-2 text-xs text-muted">
                     {m.bboxXmm
                       ? `${m.bboxXmm}×${m.bboxYmm}×${m.bboxZmm} mm`
                       : "—"}
@@ -208,7 +208,7 @@ export default function ModelsPage() {
         }
       >
         {msg && uploadOpen && <StatusBanner message={msg} />}
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="text-sm text-muted">
           STL, OBJ, 3MF, GCode. Primárně metadata ze sliceru; u STL/OBJ fallback odhad hmotnosti z objemu.
         </p>
         <input
@@ -240,7 +240,7 @@ export default function ModelsPage() {
           <div className="space-y-3">
             <ModelPreview3D modelId={previewModel.id} fileType={previewModel.fileType} />
             {previewMeta && (
-              <p className="text-sm text-zinc-600 dark:text-zinc-400">{previewMeta}</p>
+              <p className="text-sm text-muted">{previewMeta}</p>
             )}
             {previewModel.geometryWarnings && !previewMeta && (
               <p className="text-xs text-amber-600 dark:text-amber-400">{previewModel.geometryWarnings}</p>

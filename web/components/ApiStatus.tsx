@@ -50,8 +50,8 @@ export function ApiStatus() {
 
   if (checking && attempts === 0) {
     return (
-      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800/80 bg-zinc-100 dark:bg-zinc-900/50 px-5 py-4">
-        <div className="flex items-center gap-3 text-sm text-zinc-500 dark:text-zinc-400">
+      <div className="rounded-xl border border-line/80 bg-zinc-100 dark:bg-zinc-900/50 px-5 py-4">
+        <div className="flex items-center gap-3 text-sm text-muted dark:text-muted">
           <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-zinc-300 dark:border-zinc-600 border-t-amber-500" />
           Připojování k backendu…
         </div>
@@ -75,8 +75,8 @@ export function ApiStatus() {
 
   if (attempts < 4) {
     return (
-      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800/80 bg-zinc-100 dark:bg-zinc-900/50 px-5 py-4">
-        <div className="flex items-center gap-3 text-sm text-zinc-500 dark:text-zinc-400">
+      <div className="rounded-xl border border-line/80 bg-zinc-100 dark:bg-zinc-900/50 px-5 py-4">
+        <div className="flex items-center gap-3 text-sm text-muted dark:text-muted">
           <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-zinc-300 dark:border-zinc-600 border-t-amber-500" />
           Čekám na spuštění API…
         </div>

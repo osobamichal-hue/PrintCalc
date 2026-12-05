@@ -40,6 +40,7 @@ await using (var scope = app.Services.CreateAsyncScope())
 
 app.MapCore();
 app.MapInventory();
+app.MapWorkshop();
 app.MapModelsAndCalculations();
 app.MapDocuments();
 app.MapPurchaseInvoices();

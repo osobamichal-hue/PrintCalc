@@ -17,6 +17,13 @@ public class Printer
     public decimal StartFeePerPrint { get; set; }
     public string? MaxVolumeDescription { get; set; }
     public string? Notes { get; set; }
+    public PrinterShopStatus ShopStatus { get; set; } = PrinterShopStatus.Idle;
+    /// <summary>Nastavená teplota trysky, °C. Není to odečet ze stroje.</summary>
+    public int? NozzleTempC { get; set; }
+    public int? BedTempC { get; set; }
+    public int? ChamberTempC { get; set; }
+    public DateTime? MaintenanceDue { get; set; }
+    public string? MaintenanceNote { get; set; }
 
     public ICollection<PrinterFilamentType> SupportedFilaments { get; set; } = new List<PrinterFilamentType>();
     public ICollection<Calculation> Calculations { get; set; } = new List<Calculation>();

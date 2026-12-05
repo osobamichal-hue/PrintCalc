@@ -39,14 +39,14 @@ export function StockAlertsPanel() {
   return (
     <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-amber-700 dark:text-amber-400">
+        <h2 className="text-sm font-semibold text-accent-text">
           Skladové upozornění ({alerts.length})
         </h2>
-        <Link href="/filaments" className="text-xs text-amber-600 hover:underline dark:text-amber-400">
+        <Link href="/filaments" className="text-xs text-accent hover:underline">
           Otevřít sklad
         </Link>
       </div>
-      <ul className="mt-2 space-y-1 text-sm text-zinc-600 dark:text-zinc-400">
+      <ul className="mt-2 space-y-1 text-sm text-muted">
         {alerts.slice(0, 5).map((a, i) => (
           <li key={`${a.kind}-${a.filamentTypeId}-${a.filamentStockId ?? i}`}>
             <span className={a.kind === "LowStock" ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-400"}>
@@ -57,7 +57,7 @@ export function StockAlertsPanel() {
           </li>
         ))}
         {alerts.length > 5 && (
-          <li className="text-xs text-zinc-500">… a dalších {alerts.length - 5}</li>
+          <li className="text-xs text-muted">… a dalších {alerts.length - 5}</li>
         )}
       </ul>
     </div>

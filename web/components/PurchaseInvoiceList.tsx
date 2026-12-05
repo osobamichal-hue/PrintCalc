@@ -119,7 +119,7 @@ export function PurchaseInvoiceList() {
             ))}
             {items.length === 0 && (
               <tr>
-                <td colSpan={8} className="px-3 py-8 text-center text-zinc-500">
+                <td colSpan={8} className="px-3 py-8 text-center text-muted">
                   Zatím žádné přijaté faktury.
                 </td>
               </tr>

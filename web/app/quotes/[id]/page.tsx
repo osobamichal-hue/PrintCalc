@@ -141,7 +141,7 @@ export default function QuoteDetailPage() {
     }
   }
 
-  if (!data) return <p className="text-zinc-500">{msg ?? "Načítám…"}</p>;
+  if (!data) return <p className="text-muted">{msg ?? "Načítám…"}</p>;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">

@@ -15,6 +15,11 @@ public class Order
     public decimal TotalAmount { get; set; }
     public int? QuoteId { get; set; }
     public Quote? Quote { get; set; }
+    public DateTime? DueDate { get; set; }
+    public int? PrinterId { get; set; }
+    public Printer? Printer { get; set; }
+    public DateTime? ScheduledStart { get; set; }
+    public DateTime? PrintStartedAt { get; set; }
 
     public ICollection<OrderLine> Lines { get; set; } = new List<OrderLine>();
 }

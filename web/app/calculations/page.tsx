@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DocumentChain } from "@/components/DocumentChain";
@@ -83,6 +84,7 @@ export default function CalculationsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [viewing, setViewing] = useState(false);
   const [savedTotal, setSavedTotal] = useState<number | null>(null);
+  const [stockKg, setStockKg] = useState<number | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
 
   const loadLookups = useCallback(async () => {
@@ -125,6 +127,26 @@ export default function CalculationsPage() {
       })
       .catch(() => setModelMeta(null));
   }, [form.printModelId, form.filamentTypeId]);
+
+  useEffect(() => {
+    if (!form.filamentTypeId || form.customerSuppliedMaterial) {
+      setStockKg(null);
+      return;
+    }
+    let cancel = false;
+    void apiJson<{ remainingWeightKg: number }[]>(
+      `/api/filament-stocks?typeId=${form.filamentTypeId}&activeOnly=true`
+    )
+      .then((rows) => {
+        if (!cancel) setStockKg(rows.reduce((sum, row) => sum + row.remainingWeightKg, 0));
+      })
+      .catch(() => {
+        if (!cancel) setStockKg(null);
+      });
+    return () => {
+      cancel = true;
+    };
+  }, [form.filamentTypeId, form.customerSuppliedMaterial]);
 
   function openNewForm() {
     setForm(emptyForm());
@@ -733,29 +755,21 @@ export default function CalculationsPage() {
             </div>
 
             <aside className="space-y-3 lg:sticky lg:top-4">
-              <div className="rounded-lg border border-line bg-wash p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-widest text-muted">Celkem</p>
-                <p className="mt-1 text-3xl font-semibold tabular-nums text-ink">
-                  {preview ? `${preview.totalWithMargin} Kč` : "…"}
-                </p>
-                {preview && (
-                  <>
-                    <p className="mt-1 text-sm text-muted">{preview.unitPriceForRequestedPiece} Kč / ks</p>
-                    <p className="mt-3 text-xs leading-relaxed text-muted">
-                      Tisků {preview.printRuns} · Materiál {preview.materialCost}
-                      {preview.wasteCoefficientPercent > 0 ? ` (vč. ${preview.wasteCoefficientPercent} % zmetků)` : ""}
-                      {" · "}stroj {preview.printCost} · energie {preview.energyCost} · model {preview.modelDesignCost}
-                      {" · "}spuštění {preview.startFeeCost} · příprava {preview.slicingFeeCost} · dokončení {preview.postProcessingCost}
-                      {preview.quantityDiscountAmount > 0
-                        ? ` · sleva −${preview.quantityDiscountAmount} (${preview.quantityDiscountPercent} %)`
-                        : ""}
-                    </p>
-                  </>
-                )}
-              </div>
+              <PriceBreakdown preview={preview} savedTotal={savedTotal} pieces={form.requiredPieces} />
+              <Availability
+                supplied={form.customerSuppliedMaterial}
+                stockKg={stockKg}
+                needGrams={form.materialGrams * form.requiredPieces}
+                printer={lookups?.printers.find((row) => row.id === form.printerId)?.name ?? null}
+              />
+              <p className="text-xs text-muted">
+                <Link href="/settings" className={linkAction}>
+                  Sazby dílny
+                </Link>
+              </p>
               <div className="flex flex-col items-start gap-2">
                 <button type="button" onClick={() => void offerQuote()} className={linkAction}>
-                  Nabídnout
+                  Vytvořit nabídku
                 </button>
                 {form.id && !form.customerSuppliedMaterial && form.filamentTypeId && (
                   <button type="button" onClick={() => void issueStockFromCalc()} className={linkDanger}>
@@ -822,6 +836,85 @@ export default function CalculationsPage() {
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+function PriceBreakdown({
+  preview,
+  savedTotal,
+  pieces,
+}: {
+  preview: PriceQuote | null;
+  savedTotal: number | null;
+  pieces: number;
+}) {
+  const live = preview && preview.totalWithMargin > 0 ? preview : null;
+  const total = live ? live.totalWithMargin : savedTotal;
+  const rows = live
+    ? [
+        ["Materiál", live.materialCost],
+        ["Elektřina", live.energyCost],
+        ["Opotřebení stroje", live.printCost],
+        ["Spuštění", live.startFeeCost],
+        ["Příprava", live.slicingFeeCost],
+        ["Dokončení", live.postProcessingCost],
+        ["Modelování", live.modelDesignCost],
+      ].filter((row) => Number(row[1]) > 0)
+    : [];
+  return (
+    <div className="rounded-2xl border border-line bg-paper p-4">
+      <p className="text-[11px] font-semibold uppercase tracking-widest text-muted">Cena bez DPH</p>
+      <p className="font-display mt-1 text-3xl font-semibold tabular-nums text-ink">
+        {total == null ? "…" : `${Math.round(total)} Kč`}
+      </p>
+      {live && pieces > 0 && (
+        <p className="mt-1 text-sm text-muted">{Math.round(live.unitPriceForRequestedPiece)} Kč za kus</p>
+      )}
+      {rows.length > 0 && (
+        <ul className="mt-4 space-y-1.5 text-sm">
+          {rows.map(([label, value]) => (
+            <li key={String(label)} className="flex justify-between gap-3">
+              <span className="text-muted">{label}</span>
+              <span className="tabular-nums">{Math.round(Number(value))} Kč</span>
+            </li>
+          ))}
+          {live && live.quantityDiscountAmount > 0 && (
+            <li className="flex justify-between gap-3">
+              <span className="text-muted">Sleva {live.quantityDiscountPercent} %</span>
+              <span className="tabular-nums">−{Math.round(live.quantityDiscountAmount)} Kč</span>
+            </li>
+          )}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function Availability({
+  supplied,
+  stockKg,
+  needGrams,
+  printer,
+}: {
+  supplied: boolean;
+  stockKg: number | null;
+  needGrams: number;
+  printer: string | null;
+}) {
+  if (!supplied && stockKg == null && !printer) return null;
+  const enough = stockKg != null && stockKg * 1000 >= needGrams;
+  return (
+    <div className="rounded-2xl border border-line bg-paper p-4 text-sm">
+      <p className="text-[11px] font-semibold uppercase tracking-widest text-muted">Dostupnost</p>
+      <p className="mt-2 text-ink">
+        {supplied
+          ? "Materiál dodá zákazník"
+          : stockKg == null
+            ? "Materiál není vybraný"
+            : `Na skladě ${stockKg.toLocaleString("cs-CZ")} kg${enough ? ", stačí" : ""}`}
+      </p>
+      {printer && <p className="mt-1 text-muted">Tiskárna {printer}</p>}
     </div>
   );
 }

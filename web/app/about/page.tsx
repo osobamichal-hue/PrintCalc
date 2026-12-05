@@ -1,7 +1,7 @@
 ﻿export default function AboutPage() {
   return (
-    <div className="max-w-xl space-y-3 text-sm text-zinc-500 dark:text-zinc-400">
-      <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-100">O aplikaci</h1>
+    <div className="max-w-xl space-y-3 text-sm text-muted dark:text-muted">
+      <h1 className="text-2xl font-semibold text-ink">O aplikaci</h1>
       <p>
         PrintCalc slouží k evidenci 3D tisku, skladu filamentů, kalkulaci cen a
         dokladům (nabídky, zakázky, faktury). Webová verze sdílí databázi s

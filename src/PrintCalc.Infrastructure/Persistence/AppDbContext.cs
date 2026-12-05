@@ -50,6 +50,7 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Order>(e =>
         {
             e.HasOne(o => o.Quote).WithMany().HasForeignKey(o => o.QuoteId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(o => o.Printer).WithMany().HasForeignKey(o => o.PrinterId).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<Invoice>(e =>

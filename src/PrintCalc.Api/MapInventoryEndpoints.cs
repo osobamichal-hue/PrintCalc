@@ -71,6 +71,10 @@ public static class MapInventoryEndpoints
                     .Where(c => c.PrinterId == id)
                     .ExecuteUpdateAsync(s => s.SetProperty(c => c.PrinterId, (int?)null), ct);
 
+                await db.Orders
+                    .Where(o => o.PrinterId == id)
+                    .ExecuteUpdateAsync(s => s.SetProperty(o => o.PrinterId, (int?)null), ct);
+
                 await db.PrinterFilamentTypes
                     .Where(pf => pf.PrinterId == id)
                     .ExecuteDeleteAsync(ct);

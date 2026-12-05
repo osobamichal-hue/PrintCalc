@@ -260,15 +260,15 @@ export default function InvoicesPage() {
           <tbody className={tableBody}>
             {items.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-3 py-8 text-center text-zinc-500">
+                <td colSpan={5} className="px-3 py-8 text-center text-muted">
                   Žádné faktury.
                 </td>
               </tr>
             ) : (
               items.map((invoice) => (
                 <tr key={invoice.id} className="hover:bg-[var(--row-hover)]">
-                  <td className="px-3 py-2 font-mono text-zinc-500">{documentHeading("invoice", invoice.number)}</td>
-                  <td className="px-3 py-2 text-zinc-800 dark:text-zinc-200">{invoice.customerName}</td>
+                  <td className="px-3 py-2 font-mono text-muted">{documentHeading("invoice", invoice.number)}</td>
+                  <td className="px-3 py-2 text-ink">{invoice.customerName}</td>
                   <td className="px-3 py-2">{invoice.totalAmount} Kč</td>
                   <td className="px-3 py-2">
                     <StatusChip status={invoice.status} label={INVOICE_STATUS[invoice.status] ?? invoice.status} />

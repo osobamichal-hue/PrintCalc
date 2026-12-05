@@ -414,13 +414,25 @@ namespace PrintCalc.Infrastructure.Persistence.Migrations
                     b.Property<int>("CustomerId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("DueDate")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Number")
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("PrintStartedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("PrinterId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("QuoteId")
                         .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("ScheduledStart")
+                        .HasColumnType("TEXT");
 
                     b.Property<int>("Status")
                         .HasColumnType("INTEGER");
@@ -435,6 +447,8 @@ namespace PrintCalc.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CustomerId");
+
+                    b.HasIndex("PrinterId");
 
                     b.HasIndex("QuoteId");
 
@@ -546,6 +560,12 @@ namespace PrintCalc.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("BedTempC")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ChamberTempC")
+                        .HasColumnType("INTEGER");
+
                     b.Property<decimal>("HourlyRate")
                         .HasColumnType("TEXT");
 
@@ -553,6 +573,12 @@ namespace PrintCalc.Infrastructure.Persistence.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<decimal>("KwhPerHour")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("MaintenanceDue")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MaintenanceNote")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("MaxVolumeDescription")
@@ -565,6 +591,12 @@ namespace PrintCalc.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Notes")
                         .HasColumnType("TEXT");
+
+                    b.Property<int?>("NozzleTempC")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ShopStatus")
+                        .HasColumnType("INTEGER");
 
                     b.Property<decimal>("StartFeePerPrint")
                         .HasColumnType("TEXT");
@@ -955,12 +987,19 @@ namespace PrintCalc.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("PrintCalc.Core.Entities.Printer", "Printer")
+                        .WithMany()
+                        .HasForeignKey("PrinterId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("PrintCalc.Core.Entities.Quote", "Quote")
                         .WithMany()
                         .HasForeignKey("QuoteId")
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Customer");
+
+                    b.Navigation("Printer");
 
                     b.Navigation("Quote");
                 });

@@ -103,7 +103,7 @@ export function ModelPreview3D({ modelId, fileType, className }: Props) {
   const type = (fileType ?? "").toUpperCase();
   if (type !== "STL") {
     return (
-      <p className="text-xs text-zinc-500">
+      <p className="text-xs text-muted">
         3D náhled je dostupný pro STL modely (vybraný typ: {type || "—"}).
       </p>
     );

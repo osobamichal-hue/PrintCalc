@@ -24,7 +24,7 @@ export function EditorFrame({
           <button type="button" onClick={onBack} className="text-sm text-accent hover:underline">
             ← {backLabel}
           </button>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">{title}</h1>
+          <h1 className="font-display mt-1 text-2xl font-semibold tracking-tight text-ink">{title}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {extra}

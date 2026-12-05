@@ -30,6 +30,10 @@ type Detail = {
   customerName: string;
   status: string;
   totalAmount: number;
+  dueDate: string | null;
+  printerId: number | null;
+  scheduledStart: string | null;
+  printStartedAt: string | null;
   lines: Line[];
 };
 
@@ -47,6 +51,7 @@ export default function OrderDetailPage() {
   const id = parseInt(String(params.id), 10);
   const [data, setData] = useState<Detail | null>(null);
   const [customers, setCustomers] = useState<Lookups["customers"]>([]);
+  const [printers, setPrinters] = useState<Lookups["printers"]>([]);
   const [msg, setMsg] = useState<string | null>(null);
   const [editing, setEditing] = useState(true);
   const decided = useRef(false);
@@ -61,6 +66,7 @@ export default function OrderDetailPage() {
       ]);
       setData(detail);
       setCustomers(lookups.customers);
+      setPrinters(lookups.printers);
       if (!decided.current) {
         decided.current = true;
         const view = new URLSearchParams(window.location.search).get("view") === "1";
@@ -76,7 +82,7 @@ export default function OrderDetailPage() {
   }, [load]);
 
   async function save() {
-    if (!data) return;
+    if (!data) return false;
     try {
       await apiVoid(`/api/orders/${id}`, {
         method: "PUT",
@@ -84,6 +90,9 @@ export default function OrderDetailPage() {
           customerId: data.customerId,
           title: data.title,
           status: data.status,
+          dueDate: data.dueDate || null,
+          printerId: data.printerId,
+          scheduledStart: data.scheduledStart || null,
           lines: data.lines.map((l) => ({
             sourceCalculationId: l.sourceCalculationId,
             description: l.description,
@@ -93,8 +102,10 @@ export default function OrderDetailPage() {
         }),
       });
       await load();
+      return true;
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Chyba");
+      return false;
     }
   }
 
@@ -130,6 +141,18 @@ export default function OrderDetailPage() {
     setData({ ...data, lines: data.lines.filter((_, j) => j !== i) });
   }
 
+  async function startPrint() {
+    setMsg(null);
+    try {
+      const saved = await save();
+      if (!saved) return;
+      await apiVoid(`/api/orders/${id}/start-print`, { method: "POST" });
+      await load();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Chyba");
+    }
+  }
+
   async function createInvoice() {
     setMsg(null);
     try {
@@ -149,7 +172,7 @@ export default function OrderDetailPage() {
     }
   }
 
-  if (!data) return <p className="text-zinc-500">{msg ?? "Načítám…"}</p>;
+  if (!data) return <p className="text-muted">{msg ?? "Načítám…"}</p>;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -164,6 +187,11 @@ export default function OrderDetailPage() {
           <button type="button" onClick={() => void createInvoice()} className={btnSecondary}>
             Vytvořit fakturu
           </button>
+          {data.printerId && data.status !== "Completed" && data.status !== "Cancelled" && (
+            <button type="button" onClick={() => void startPrint()} className={btnSecondary}>
+              Spustit tisk
+            </button>
+          )}
           {editing ? (
             <>
               <button type="button" onClick={() => setEditing(false)} className={btnSecondary}>
@@ -213,6 +241,39 @@ export default function OrderDetailPage() {
           />
         </label>
         <label className={labelClass}>
+          Termín
+          <input
+            type="date"
+            className={inputClass}
+            value={dateInput(data.dueDate)}
+            onChange={(e) => setData({ ...data, dueDate: e.target.value ? new Date(e.target.value).toISOString() : null })}
+          />
+        </label>
+        <label className={labelClass}>
+          Tiskárna
+          <select
+            className={inputClass}
+            value={data.printerId ?? ""}
+            onChange={(e) => setData({ ...data, printerId: e.target.value ? parseInt(e.target.value, 10) : null })}
+          >
+            <option value="">Nevybráno</option>
+            {printers.map((printer) => (
+              <option key={printer.id} value={printer.id}>
+                {printer.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={labelClass}>
+          Začátek tisku
+          <input
+            type="datetime-local"
+            className={inputClass}
+            value={dateTimeInput(data.scheduledStart)}
+            onChange={(e) => setData({ ...data, scheduledStart: e.target.value ? new Date(e.target.value).toISOString() : null })}
+          />
+        </label>
+        <label className={labelClass}>
           Stav
           <select
             className={inputClass}
@@ -234,11 +295,30 @@ export default function OrderDetailPage() {
           title={data.title}
           status={data.status}
           statusLabel={ORDER_STATUS[data.status] ?? data.status}
-          facts={[{ label: "Zákazník", value: data.customerName }]}
+          facts={[
+            { label: "Zákazník", value: data.customerName },
+            { label: "Termín", value: data.dueDate ? new Date(data.dueDate).toLocaleDateString("cs-CZ") : "—" },
+            { label: "Tiskárna", value: printers.find((printer) => printer.id === data.printerId)?.name ?? "—" },
+            { label: "Začátek", value: data.printStartedAt ? new Date(data.printStartedAt).toLocaleString("cs-CZ") : data.scheduledStart ? new Date(data.scheduledStart).toLocaleString("cs-CZ") : "—" },
+          ]}
           lines={data.lines}
           total={kc(data.lines.reduce((sum, line) => sum + line.lineTotal, 0))}
         />
       )}
     </div>
   );
+}
+
+function dateInput(value: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function dateTimeInput(value: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }

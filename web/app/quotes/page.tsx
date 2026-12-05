@@ -108,7 +108,7 @@ export default function QuotesPage() {
     }
   }
 
-  if (!lookups) return <p className="text-zinc-500">Načítám…</p>;
+  if (!lookups) return <p className="text-muted">Načítám…</p>;
 
   return (
     <div className="space-y-4">
@@ -149,16 +149,16 @@ export default function QuotesPage() {
           <tbody className={tableBody}>
             {items.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-3 py-8 text-center text-zinc-500">
+                <td colSpan={6} className="px-3 py-8 text-center text-muted">
                   Žádné nabídky.
                 </td>
               </tr>
             ) : (
               items.map((quote) => (
                 <tr key={quote.id} className="hover:bg-[var(--row-hover)]">
-                  <td className="px-3 py-2 font-mono text-zinc-500">{documentHeading("quote", quote.number)}</td>
-                  <td className="px-3 py-2 text-zinc-800 dark:text-zinc-200">{quote.title}</td>
-                  <td className="px-3 py-2 text-zinc-500">{quote.customerName}</td>
+                  <td className="px-3 py-2 font-mono text-muted">{documentHeading("quote", quote.number)}</td>
+                  <td className="px-3 py-2 text-ink">{quote.title}</td>
+                  <td className="px-3 py-2 text-muted">{quote.customerName}</td>
                   <td className="px-3 py-2">
                     <StatusChip status={quote.status} label={QUOTE_STATUS[quote.status] ?? quote.status} />
                   </td>

@@ -147,18 +147,18 @@ function pieSliceLabel({ name, percent }: { name?: string; percent?: number }) {
 
 function KpiCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900/60">
-      <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">{label}</p>
-      <p className="mt-1 text-2xl font-semibold text-zinc-900 dark:text-zinc-50">{value}</p>
-      {sub && <p className="mt-1 text-xs text-zinc-500">{sub}</p>}
+    <div className="rounded-2xl border border-line bg-paper p-4">
+      <p className="text-xs font-medium uppercase tracking-wide text-muted">{label}</p>
+      <p className="mt-1 text-2xl font-semibold text-ink">{value}</p>
+      {sub && <p className="mt-1 text-xs text-muted">{sub}</p>}
     </div>
   );
 }
 
 function ChartCard({ title, children, className }: { title: string; children: React.ReactNode; className?: string }) {
   return (
-    <section className={`rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900/60 ${className ?? ""}`}>
-      <h2 className="mb-4 text-sm font-medium text-zinc-700 dark:text-zinc-300">{title}</h2>
+    <section className={`rounded-2xl border border-line bg-paper p-4 ${className ?? ""}`}>
+      <h2 className="mb-4 text-sm font-medium text-ink">{title}</h2>
       {children}
     </section>
   );
@@ -200,7 +200,7 @@ export default function StatisticsPage() {
   }
 
   if (loading && !data) {
-    return <p className="text-zinc-500">Načítám statistiky…</p>;
+    return <p className="text-muted">Načítám statistiky…</p>;
   }
 
   if (!data) {
@@ -266,7 +266,7 @@ export default function StatisticsPage() {
     <div className="space-y-6">
       <PageHeader title="Statistiky" description={`Přehled za posledních ${data.periodMonths} měsíců — zisk, náklady, doklady a vytížení.`}>
         <select
-          className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-600 dark:bg-zinc-900"
+          className="rounded-md rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
           value={months}
           onChange={(e) => setMonths(parseInt(e.target.value, 10))}
         >
@@ -296,17 +296,17 @@ export default function StatisticsPage() {
         <KpiCard label="Čas tisku" value={`${fmt(o.totalPrintHours)} h`} sub={`${o.calculationsCount} kalkulací`} />
       </div>
 
-      <section className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900/60">
+      <section className="rounded-2xl border border-line bg-paper p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-medium text-zinc-800 dark:text-zinc-200">Neuhrazené faktury</h2>
-            <p className="text-xs text-zinc-500">
+            <h2 className="text-sm font-medium text-ink">Neuhrazené faktury</h2>
+            <p className="text-xs text-muted">
               K likvidaci: {fmtKc(data.openInvoicesRemaining)} · všechny otevřené FA (bez ohledu na období grafů)
             </p>
           </div>
         </div>
         {data.openInvoices.length === 0 ? (
-          <p className="py-4 text-center text-sm text-zinc-500">Všechny faktury jsou uhrazeny nebo zrušeny.</p>
+          <p className="py-4 text-center text-sm text-muted">Všechny faktury jsou uhrazeny nebo zrušeny.</p>
         ) : (
           <div className={tableWrap}>
             <table className="w-full text-left text-sm">
@@ -323,11 +323,11 @@ export default function StatisticsPage() {
               <tbody className={tableBody}>
                 {data.openInvoices.map((inv) => (
                   <tr key={inv.id} className="hover:bg-[var(--row-hover)]">
-                    <td className="px-3 py-2 font-mono text-zinc-500">{documentHeading("invoice", inv.number)}</td>
+                    <td className="px-3 py-2 font-mono text-muted">{documentHeading("invoice", inv.number)}</td>
                     <td className="px-3 py-2">{inv.customerName}</td>
                     <td className="px-3 py-2">{fmtKc(inv.totalAmount)}</td>
-                    <td className="px-3 py-2 text-zinc-500">{STATUS_LABELS[inv.status] ?? inv.status}</td>
-                    <td className="px-3 py-2 text-zinc-500">
+                    <td className="px-3 py-2 text-muted">{STATUS_LABELS[inv.status] ?? inv.status}</td>
+                    <td className="px-3 py-2 text-muted">
                       {inv.dueDate ? new Date(inv.dueDate).toLocaleDateString("cs-CZ") : "—"}
                     </td>
                     <td className="space-x-2 px-3 py-2 whitespace-nowrap">
@@ -393,7 +393,7 @@ export default function StatisticsPage() {
               <Bar dataKey="value" fill="#f59e0b" radius={[0, 4, 4, 0]} />
             </BarChart>
           </ResponsiveContainer>
-          <div className="mt-3 flex flex-wrap gap-4 text-xs text-zinc-500">
+          <div className="mt-3 flex flex-wrap gap-4 text-xs text-muted">
             <span>Přijetí nabídek: {p.quoteAcceptancePercent} %</span>
             <span>Dokončení zakázek: {p.orderCompletionPercent} %</span>
             <span>Úhrada faktur: {p.invoicePaidPercent} %</span>
@@ -402,7 +402,7 @@ export default function StatisticsPage() {
 
         <ChartCard title="Skladba nákladů a marže (kalkulace)">
           {costPie.length === 0 ? (
-            <p className="py-12 text-center text-sm text-zinc-500">Žádná data z kalkulací.</p>
+            <p className="py-12 text-center text-sm text-muted">Žádná data z kalkulací.</p>
           ) : (
             <ResponsiveContainer width="100%" height={280}>
               <PieChart>
@@ -421,7 +421,7 @@ export default function StatisticsPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <ChartCard title="Top zákazníci — nabídky vs. faktury">
           {topCustomersChart.length === 0 ? (
-            <p className="py-12 text-center text-sm text-zinc-500">Žádní zákazníci s fakturami.</p>
+            <p className="py-12 text-center text-sm text-muted">Žádní zákazníci s fakturami.</p>
           ) : (
             <ResponsiveContainer width="100%" height={300}>
               <BarChart data={topCustomersChart}>
@@ -439,7 +439,7 @@ export default function StatisticsPage() {
 
         <ChartCard title="Vytížení tiskáren">
           {printerChart.length === 0 ? (
-            <p className="py-12 text-center text-sm text-zinc-500">Kalkulace bez přiřazené tiskárny.</p>
+            <p className="py-12 text-center text-sm text-muted">Kalkulace bez přiřazené tiskárny.</p>
           ) : (
             <ResponsiveContainer width="100%" height={300}>
               <BarChart data={printerChart}>
@@ -459,7 +459,7 @@ export default function StatisticsPage() {
 
       {gapChart.length > 0 && (
         <ChartCard title="Rozdíl nabídky vs. faktury podle zákazníka">
-          <p className="mb-3 text-xs text-zinc-500">
+          <p className="mb-3 text-xs text-muted">
             Kladný rozdíl = fakturováno více než nabídnuto v období (nebo naopak u záporného).
           </p>
           <ResponsiveContainer width="100%" height={280}>
@@ -484,13 +484,13 @@ export default function StatisticsPage() {
         ].map(({ title, items }) => (
           <ChartCard key={title} title={title}>
             {items.length === 0 ? (
-              <p className="text-sm text-zinc-500">Žádná data.</p>
+              <p className="text-sm text-muted">Žádná data.</p>
             ) : (
               <ul className="space-y-2">
                 {items.map((s) => (
                   <li key={s.status} className="flex items-center justify-between text-sm">
-                    <span className="text-zinc-600 dark:text-zinc-400">{STATUS_LABELS[s.status] ?? s.status}</span>
-                    <span className="font-medium text-zinc-900 dark:text-zinc-100">{s.count}</span>
+                    <span className="text-muted">{STATUS_LABELS[s.status] ?? s.status}</span>
+                    <span className="font-medium text-ink">{s.count}</span>
                   </li>
                 ))}
               </ul>

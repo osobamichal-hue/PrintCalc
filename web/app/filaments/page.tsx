@@ -7,7 +7,7 @@ import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBanner } from "@/components/ui/StatusBanner";
 import { apiJson, apiVoid } from "@/lib/api";
-import { btnPrimary, btnSecondary, inputClass, labelClass, linkDanger, tableBody, tableHead, tableWrap } from "@/lib/ui";
+import { btnPrimary, btnSecondary, cardClass, inputClass, labelClass, linkAction, linkDanger, tableBody, tableHead, tableWrap } from "@/lib/ui";
 
 type FilamentType = {
   id: number;
@@ -30,6 +30,7 @@ type Stock = {
   filamentTypeId: number;
   filamentTypeName: string;
   remainingWeightKg: number;
+  initialWeightKg: number;
   pieceCount: number;
   purchasePricePerKg: number;
   receivedAt: string;
@@ -447,7 +448,7 @@ export default function FilamentsPage() {
             <button type="button" onClick={() => setModal("receive")} className={btnPrimary}>
               Příjem
             </button>
-            <button type="button" onClick={() => setModal("issue")} className="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-500">
+            <button type="button" onClick={() => setModal("issue")} className={btnSecondary}>
               Výdej
             </button>
           </>
@@ -459,8 +460,8 @@ export default function FilamentsPage() {
 
       {tabButtons}
       {alerts.length > 0 && (
-        <div className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-sm text-zinc-600 dark:text-zinc-400">
-          <div className="font-medium text-amber-700 dark:text-amber-400">Upozornění ({alerts.length})</div>
+        <div className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-sm text-muted">
+          <div className="font-medium text-accent-text">Upozornění ({alerts.length})</div>
           <ul className="mt-1 list-inside list-disc">
             {alerts.slice(0, 6).map((a, i) => (
               <li key={i}>{a.message}</li>
@@ -485,9 +486,9 @@ export default function FilamentsPage() {
             <tbody className={tableBody}>
               {types.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-3 py-8 text-center text-zinc-500">
+                  <td colSpan={5} className="px-3 py-8 text-center text-muted">
                     Žádné typy.{" "}
-                    <button type="button" className="text-amber-600 hover:underline dark:text-amber-400" onClick={() => setModal("type")}>
+                    <button type="button" className="text-accent hover:underline" onClick={() => setModal("type")}>
                       Přidat typ
                     </button>
                   </td>
@@ -495,12 +496,12 @@ export default function FilamentsPage() {
               ) : (
                 types.map((t) => (
                   <tr key={t.id} className="hover:bg-[var(--row-hover)]">
-                    <td className="px-3 py-2 font-medium text-zinc-800 dark:text-zinc-200">{t.name}</td>
-                    <td className="px-3 py-2 text-zinc-500">{t.manufacturer ?? "—"}</td>
-                    <td className="px-3 py-2 text-zinc-500">{t.averagePricePerKg.toFixed(2)}</td>
-                    <td className="px-3 py-2 text-zinc-500">{t.minStockKg > 0 ? t.minStockKg.toFixed(3) : "—"}</td>
+                    <td className="px-3 py-2 font-medium text-ink">{t.name}</td>
+                    <td className="px-3 py-2 text-muted">{t.manufacturer ?? "—"}</td>
+                    <td className="px-3 py-2 text-muted">{t.averagePricePerKg.toFixed(2)}</td>
+                    <td className="px-3 py-2 text-muted">{t.minStockKg > 0 ? t.minStockKg.toFixed(3) : "—"}</td>
                     <td className="space-x-2 px-3 py-2">
-                      <button type="button" className="text-amber-600 hover:underline dark:text-amber-400" onClick={() => openEditType(t)}>Upravit</button>
+                      <button type="button" className="text-accent hover:underline" onClick={() => openEditType(t)}>Upravit</button>
                       <button type="button" className={linkDanger} onClick={() => void delType(t.id)}>Smazat</button>
                     </td>
                   </tr>
@@ -511,55 +512,7 @@ export default function FilamentsPage() {
         </div>
       )}
 
-      {tab === "stock" && (
-        <div className={tableWrap}>
-          <table className="w-full text-left text-sm">
-            <thead className={tableHead}>
-              <tr>
-                <th className="px-3 py-2">Typ</th>
-                <th className="px-3 py-2">Zbývá kg</th>
-                <th className="px-3 py-2">Kč/kg</th>
-                <th className="px-3 py-2">Kusů</th>
-                <th className="px-3 py-2">Šarže</th>
-                <th className="px-3 py-2">Expirace</th>
-                <th className="px-3 py-2">Přijato</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody className={tableBody}>
-              {stocks.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="px-3 py-8 text-center text-zinc-500">
-                    Sklad je prázdný.{" "}
-                    <button type="button" className="text-amber-600 hover:underline dark:text-amber-400" onClick={() => setModal("receive")}>
-                      Naskladnit
-                    </button>
-                  </td>
-                </tr>
-              ) : (
-                stocks.map((s) => (
-                  <tr key={s.id} className="hover:bg-[var(--row-hover)]">
-                    <td className="px-3 py-2">{s.filamentTypeName}</td>
-                    <td className="px-3 py-2">{s.remainingWeightKg}</td>
-                    <td className="px-3 py-2 text-zinc-500">{s.purchasePricePerKg.toFixed(2)}</td>
-                    <td className="px-3 py-2">{s.pieceCount}</td>
-                    <td className="px-3 py-2 text-zinc-500">{s.lotNumber ?? "—"}</td>
-                    <td className="px-3 py-2 text-zinc-500">
-                      {s.expirationDate ? new Date(s.expirationDate).toLocaleDateString("cs-CZ") : "—"}
-                    </td>
-                    <td className="px-3 py-2 text-zinc-500">{new Date(s.receivedAt).toLocaleString("cs-CZ")}</td>
-                    <td className="px-3 py-2">
-                      <button type="button" className="text-amber-600 hover:underline dark:text-amber-400" onClick={() => openEditStock(s)}>
-                        Upravit
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {tab === "stock" && <StockBoard stocks={stocks} types={types} movements={movements} onEdit={openEditStock} onReceive={() => setModal("receive")} />}
 
       {tab === "movements" && (
         <div className={tableWrap}>
@@ -576,11 +529,11 @@ export default function FilamentsPage() {
             <tbody className={tableBody}>
               {movements.map((m) => (
                 <tr key={m.id}>
-                  <td className="whitespace-nowrap px-3 py-2 text-zinc-500">{new Date(m.occurredAt).toLocaleString("cs-CZ")}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-muted">{new Date(m.occurredAt).toLocaleString("cs-CZ")}</td>
                   <td className="px-3 py-2">{m.filamentTypeName}</td>
                   <td className="px-3 py-2">{movementLabel(m.movementType)}</td>
                   <td className="px-3 py-2">{m.deltaKg}</td>
-                  <td className="max-w-xs truncate px-3 py-2 text-zinc-500">{m.note ?? "—"}</td>
+                  <td className="max-w-xs truncate px-3 py-2 text-muted">{m.note ?? "—"}</td>
                 </tr>
               ))}
             </tbody>
@@ -724,4 +677,135 @@ function movementLabel(type: string) {
   if (type === "Issue") return "Výdej";
   if (type === "InventoryAdjustment") return "Inventura";
   return type;
+}
+
+function StockBoard({
+  stocks,
+  types,
+  movements,
+  onEdit,
+  onReceive,
+}: {
+  stocks: Stock[];
+  types: FilamentType[];
+  movements: Movement[];
+  onEdit: (stock: Stock) => void;
+  onReceive: () => void;
+}) {
+  const [reserved, setReserved] = useState<{ filamentTypeId: number; reservedKg: number }[]>([]);
+  useEffect(() => {
+    void apiJson<{ filamentTypeId: number; reservedKg: number }[]>("/api/stock/reservations")
+      .then(setReserved)
+      .catch(() => setReserved([]));
+  }, [stocks]);
+  const groups = new Map<number, { name: string; remaining: number; initial: number; value: number; pieces: number; lots: Stock[] }>();
+  for (const stock of stocks) {
+    const current = groups.get(stock.filamentTypeId) ?? {
+      name: stock.filamentTypeName,
+      remaining: 0,
+      initial: 0,
+      value: 0,
+      pieces: 0,
+      lots: [],
+    };
+    current.remaining += stock.remainingWeightKg;
+    current.initial += stock.initialWeightKg || stock.remainingWeightKg;
+    current.value += stock.remainingWeightKg * stock.purchasePricePerKg;
+    current.pieces += stock.pieceCount;
+    current.lots.push(stock);
+    groups.set(stock.filamentTypeId, current);
+  }
+  const rows = Array.from(groups.entries());
+  const totalKg = rows.reduce((sum, [, row]) => sum + row.remaining, 0);
+  const totalValue = rows.reduce((sum, [, row]) => sum + row.value, 0);
+  const reservedKg = reserved.reduce((sum, row) => sum + row.reservedKg, 0);
+  const low = rows.filter(([id, row]) => {
+    const min = types.find((type) => type.id === id)?.minStockKg ?? 0;
+    return min > 0 && row.remaining < min;
+  }).length;
+
+  if (stocks.length === 0) {
+    return (
+      <p className="text-sm text-muted">
+        Sklad je prázdný.{" "}
+        <button type="button" className={linkAction} onClick={onReceive}>
+          Naskladnit
+        </button>
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-4">
+        <div className={`${cardClass} px-4 py-3`}>
+          <div className="text-sm text-muted">Na skladě</div>
+          <div className="font-display text-2xl font-semibold tabular-nums">{totalKg.toLocaleString("cs-CZ")} kg</div>
+        </div>
+        <div className={`${cardClass} px-4 py-3`}>
+          <div className="text-sm text-muted">Hodnota</div>
+          <div className="font-display text-2xl font-semibold tabular-nums">{Math.round(totalValue).toLocaleString("cs-CZ")} Kč</div>
+        </div>
+        <div className={`${cardClass} px-4 py-3`}>
+          <div className="text-sm text-muted">Rezervováno</div>
+          <div className="font-display text-2xl font-semibold tabular-nums">{reservedKg.toLocaleString("cs-CZ")} kg</div>
+        </div>
+        <div className={`${cardClass} px-4 py-3`}>
+          <div className="text-sm text-muted">Pod minimem</div>
+          <div className="font-display text-2xl font-semibold tabular-nums">{low}</div>
+        </div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {rows.map(([id, row]) => {
+          const min = types.find((type) => type.id === id)?.minStockKg ?? 0;
+          const type = types.find((item) => item.id === id);
+          const ratio = row.initial > 0 ? Math.min(1, row.remaining / row.initial) : 0;
+          const hold = reserved.find((item) => item.filamentTypeId === id)?.reservedKg ?? 0;
+          const short = min > 0 && row.remaining - hold < min;
+          return (
+            <article key={id} className={`${cardClass} p-4`}>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="font-medium text-ink">{row.name}</h3>
+                  <p className="text-xs text-muted">{type?.manufacturer || type?.color || `${row.pieces} ks`}</p>
+                </div>
+                <span className={`rounded-full px-2 py-0.5 text-xs ${short ? "bg-wash text-accent-text" : "bg-page text-muted"}`}>
+                  {short ? "Dochází" : "Dostatek"}
+                </span>
+              </div>
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-page">
+                <div className={`h-full ${short ? "bg-accent" : "bg-ink/70"}`} style={{ width: `${Math.max(4, ratio * 100)}%` }} />
+              </div>
+              <p className="mt-2 text-sm tabular-nums text-muted">
+                {row.remaining.toLocaleString("cs-CZ")} kg z {row.initial.toLocaleString("cs-CZ")} kg
+                {hold > 0 ? ` · rezervováno ${hold.toLocaleString("cs-CZ")} kg` : ""}
+                {type && type.averagePricePerKg > 0 ? ` · ${type.averagePricePerKg} Kč/kg` : ""}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {row.lots.map((lot) => (
+                  <button key={lot.id} type="button" className={linkAction} onClick={() => onEdit(lot)}>
+                    Upravit{lot.lotNumber ? ` ${lot.lotNumber}` : ""}
+                  </button>
+                ))}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+      {movements.length > 0 && (
+        <section className={`${cardClass} p-4`}>
+          <h3 className="text-sm font-medium text-ink">Poslední pohyby</h3>
+          <ul className="mt-2 space-y-1 text-sm text-muted">
+            {movements.slice(0, 4).map((move) => (
+              <li key={move.id}>
+                {move.deltaKg > 0 ? "+" : ""}
+                {move.deltaKg} kg {move.filamentTypeName} · {movementLabel(move.movementType)} ·{" "}
+                {new Date(move.occurredAt).toLocaleDateString("cs-CZ")}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
 }

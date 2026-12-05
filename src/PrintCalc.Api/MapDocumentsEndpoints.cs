@@ -296,6 +296,12 @@ public static class MapDocumentsEndpoints
                 o.CustomerId = body.CustomerId.Value;
             o.Title = string.IsNullOrWhiteSpace(body.Title) ? o.Title : body.Title.Trim();
             o.Status = body.Status;
+            o.DueDate = body.DueDate;
+            o.ScheduledStart = body.ScheduledStart;
+            if (body.PrinterId is int printerId && await db.Printers.AsNoTracking().AnyAsync(p => p.Id == printerId, ct))
+                o.PrinterId = printerId;
+            else if (body.PrinterId is null or <= 0)
+                o.PrinterId = null;
             db.OrderLines.RemoveRange(o.Lines);
             o.Lines.Clear();
             foreach (var l in body.Lines)
@@ -756,7 +762,10 @@ public record OrderWriteDto(
     int? CustomerId,
     string Title,
     OrderStatus Status,
-    IReadOnlyList<DocumentLineWriteDto> Lines);
+    IReadOnlyList<DocumentLineWriteDto> Lines,
+    DateTime? DueDate = null,
+    int? PrinterId = null,
+    DateTime? ScheduledStart = null);
 
 public record MarkInvoicePaidRequest(decimal? PaidAmount);
 
@@ -812,7 +821,7 @@ public record QuoteDetailDto(
         q.Lines.OrderBy(l => l.Id).Select(l => new QuoteLineDto(l.Id, l.SourceCalculationId, l.Description, l.Quantity, l.UnitPrice, l.LineTotal)).ToList());
 }
 
-public record OrderSummaryDto(int Id, string Number, string Title, int CustomerId, string CustomerName, string Status, decimal TotalAmount, DateTime CreatedAt)
+public record OrderSummaryDto(int Id, string Number, string Title, int CustomerId, string CustomerName, string Status, decimal TotalAmount, DateTime CreatedAt, DateTime? DueDate, int? PrinterId, DateTime? ScheduledStart)
 {
     public static OrderSummaryDto FromEntity(Order o) => new(
         o.Id,
@@ -822,7 +831,10 @@ public record OrderSummaryDto(int Id, string Number, string Title, int CustomerI
         o.Customer.Name,
         o.Status.ToString(),
         o.TotalAmount,
-        o.CreatedAt);
+        o.CreatedAt,
+        o.DueDate,
+        o.PrinterId,
+        o.ScheduledStart);
 }
 
 public record OrderLineDto(int Id, int? SourceCalculationId, string Description, decimal Quantity, decimal UnitPrice, decimal LineTotal);
@@ -837,6 +849,10 @@ public record OrderDetailDto(
     decimal TotalAmount,
     DateTime CreatedAt,
     int? QuoteId,
+    DateTime? DueDate,
+    int? PrinterId,
+    DateTime? ScheduledStart,
+    DateTime? PrintStartedAt,
     IReadOnlyList<OrderLineDto> Lines)
 {
     public static OrderDetailDto FromEntity(Order o) => new(
@@ -849,6 +865,10 @@ public record OrderDetailDto(
         o.TotalAmount,
         o.CreatedAt,
         o.QuoteId,
+        o.DueDate,
+        o.PrinterId,
+        o.ScheduledStart,
+        o.PrintStartedAt,
         o.Lines.OrderBy(l => l.Id).Select(l => new OrderLineDto(l.Id, l.SourceCalculationId, l.Description, l.Quantity, l.UnitPrice, l.LineTotal)).ToList());
 }
 

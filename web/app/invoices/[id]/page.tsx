@@ -5,13 +5,13 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CustomerSelect } from "@/components/CustomerSelect";
 import { DocumentChain } from "@/components/DocumentChain";
-import { DocumentSheet, formatDate, kc } from "@/components/DocumentSheet";
+import { formatDate, kc } from "@/components/DocumentSheet";
 import { LineTable } from "@/components/LineTable";
 import { apiJson, apiUrl, apiVoid } from "@/lib/api";
-import { documentHeading } from "@/lib/documents";
+import { czechDocumentLabel, documentHeading } from "@/lib/documents";
 import { INVOICE_STATUS, isFinishedDocument } from "@/lib/status";
-import { btnPrimary, btnSecondary, inputClass, labelClass } from "@/lib/ui";
-import type { Lookups } from "@/lib/types";
+import { btnPrimary, btnSecondary, cardClass, inputClass, labelClass } from "@/lib/ui";
+import type { Customer, Lookups } from "@/lib/types";
 
 type Line = {
   id: number;
@@ -49,6 +49,9 @@ export default function InvoiceDetailPage() {
   const [customers, setCustomers] = useState<Lookups["customers"]>([]);
   const [msg, setMsg] = useState<string | null>(null);
   const [editing, setEditing] = useState(true);
+  const [company, setCompany] = useState<Record<string, string>>({});
+  const [buyer, setBuyer] = useState<Customer | null>(null);
+  const [steps, setSteps] = useState<string[]>([]);
   const decided = useRef(false);
 
   const load = useCallback(async () => {
@@ -74,6 +77,38 @@ export default function InvoiceDetailPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!data || editing) return;
+    let cancel = false;
+    void Promise.all([
+      apiJson<{ key: string; value: string }[]>("/api/settings"),
+      apiJson<Customer[]>("/api/customers"),
+      apiJson<{ quotes: { label: string }[]; orders: { label: string }[] }>(
+        `/api/document-links?kind=invoice&id=${data.id}`
+      ),
+    ])
+      .then(([settings, customersAll, links]) => {
+        if (cancel) return;
+        const map: Record<string, string> = {};
+        for (const row of settings) map[row.key] = row.value;
+        setCompany(map);
+        setBuyer(customersAll.find((row) => row.id === data.customerId) ?? null);
+        const next = [
+          ...links.quotes.map((row) => czechDocumentLabel(row.label)),
+          ...links.orders.map((row) => czechDocumentLabel(row.label)),
+          documentHeading("invoice", data.number),
+        ];
+        if (data.status === "Paid") next.push("Platba přijata");
+        setSteps(next);
+      })
+      .catch(() => {
+        if (!cancel) setSteps([documentHeading("invoice", data.number)]);
+      });
+    return () => {
+      cancel = true;
+    };
+  }, [data, editing]);
 
   async function markPaid() {
     if (!data) return;
@@ -154,7 +189,7 @@ export default function InvoiceDetailPage() {
     setData({ ...data, lines: data.lines.filter((_, j) => j !== i) });
   }
 
-  if (!data) return <p className="text-zinc-500">{msg ?? "Načítám…"}</p>;
+  if (!data) return <p className="text-muted">{msg ?? "Načítám…"}</p>;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -163,15 +198,15 @@ export default function InvoiceDetailPage() {
           <Link href="/invoices" className="text-sm text-accent hover:underline">
             ← Seznam
           </Link>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">{documentHeading("invoice", data.number)}</h1>
+          <h1 className="font-display mt-1 text-2xl font-semibold tracking-tight text-ink">{documentHeading("invoice", data.number)}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <a href={apiUrl(`/api/invoices/${id}/pdf`)} target="_blank" rel="noreferrer" className={btnSecondary}>
-            PDF
+            Stáhnout PDF
           </a>
           {data.status !== "Paid" && data.status !== "Cancelled" && (
             <button type="button" onClick={() => void markPaid()} className={btnSecondary}>
-              Označit jako uhrazenou
+              Označit jako zaplaceno
             </button>
           )}
           {editing ? (
@@ -265,22 +300,104 @@ export default function InvoiceDetailPage() {
       <LineTable lines={data.lines} onChange={updateLine} onRemove={removeLine} onAdd={addLine} showTax />
       </>
       ) : (
-        <DocumentSheet
-          status={data.status}
-          statusLabel={INVOICE_STATUS[data.status] ?? data.status}
-          facts={[
-            { label: "Odběratel", value: data.customerName },
-            { label: "Vystaveno", value: formatDate(data.issueDate) },
-            { label: "Splatnost", value: formatDate(data.dueDate) },
-            { label: "Platba", value: data.paymentMethod || "—" },
-            { label: "Uhrazeno", value: kc(data.paidAmount) },
-          ]}
-          notes={data.notes}
-          lines={data.lines}
-          showTax
-          total={kc(data.lines.reduce((sum, line) => sum + line.lineTotal, 0))}
-        />
+        <InvoicePaper data={data} company={company} buyer={buyer} steps={steps} />
       )}
+    </div>
+  );
+}
+
+function InvoicePaper({
+  data,
+  company,
+  buyer,
+  steps,
+}: {
+  data: Detail;
+  company: Record<string, string>;
+  buyer: Customer | null;
+  steps: string[];
+}) {
+  const base = data.lines.reduce((sum, line) => sum + line.lineTotal, 0);
+  const vat = data.lines.reduce((sum, line) => sum + (line.lineTotal * line.taxRatePercent) / 100, 0);
+  const rates = data.lines.map((line) => line.taxRatePercent).filter((rate, index, all) => all.indexOf(rate) === index);
+  const symbol = data.number.replace(/\D/g, "");
+  const account = company["Company.BankAccount"] || company["Company.Iban"] || "—";
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_16rem]">
+      <article className={`${cardClass} p-5 sm:p-6`}>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-xs uppercase tracking-widest text-muted">Dodavatel</p>
+            <p className="font-display mt-1 text-lg font-semibold">{company["Company.Name"] || "—"}</p>
+            <p className="text-sm text-muted">{company["Company.Address"]}</p>
+            <p className="text-sm text-muted">
+              IČO {company["Company.Ico"] || "—"} · DIČ {company["Company.Dic"] || "—"}
+            </p>
+          </div>
+          <div className="text-right">
+            <p className="font-display text-lg font-semibold">Faktura</p>
+            <p className="text-sm text-muted">č. {data.number.replace(/^(INV)-/i, "")}</p>
+            <p className="text-sm text-muted">VS {symbol || "—"}</p>
+          </div>
+        </div>
+        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          <div>
+            <p className="text-xs uppercase tracking-widest text-muted">Odběratel</p>
+            <p className="mt-1 font-medium">{buyer?.name || data.customerName}</p>
+            <p className="text-sm text-muted">{[buyer?.street, [buyer?.zip, buyer?.city].filter(Boolean).join(" ")].filter(Boolean).join(", ")}</p>
+            <p className="text-sm text-muted">
+              IČO {buyer?.companyId || "—"} · DIČ {buyer?.vatId || "—"}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs uppercase tracking-widest text-muted">Termíny</p>
+            <p className="mt-1 text-sm">Vystaveno: {formatDate(data.issueDate)}</p>
+            <p className="text-sm">Splatnost: {formatDate(data.dueDate)}</p>
+            <p className="text-sm">Úhrada: {data.paymentMethod || company["Company.PaymentMethod"] || "—"}</p>
+          </div>
+        </div>
+        <div className="mt-6 overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-line text-[11px] uppercase tracking-wide text-muted">
+              <tr>
+                <th className="py-2 font-medium">Položka</th>
+                <th className="py-2 font-medium">Množství</th>
+                <th className="py-2 text-right font-medium">Cena/ks</th>
+                <th className="py-2 text-right font-medium">Celkem</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.lines.map((line) => (
+                <tr key={line.id} className="border-b border-line">
+                  <td className="py-2">{line.description}</td>
+                  <td className="py-2">{line.quantity}</td>
+                  <td className="py-2 text-right tabular-nums">{kc(line.unitPrice)}</td>
+                  <td className="py-2 text-right tabular-nums">{kc(line.lineTotal)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="mt-4 space-y-1 text-right text-sm">
+          <p>Základ daně {kc(base)}</p>
+          <p>DPH {rates.length === 1 ? `${rates[0]} %` : ""} {kc(vat)}</p>
+          <p className="font-display text-xl font-semibold">K úhradě {kc(base + vat)}</p>
+          <p className="text-muted">Účet: {account}</p>
+          {data.paidAmount > 0 && <p className="text-muted">Uhrazeno {kc(data.paidAmount)}</p>}
+        </div>
+        {data.notes && <p className="mt-4 text-sm text-muted">{data.notes}</p>}
+      </article>
+      <aside className={`${cardClass} p-4`}>
+        <h2 className="font-display text-base font-semibold">Průběh</h2>
+        <ol className="mt-3 space-y-3 text-sm">
+          {steps.map((step, index) => (
+            <li key={`${step}-${index}`} className="flex gap-2">
+              <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-accent" />
+              <span>{step}</span>
+            </li>
+          ))}
+        </ol>
+      </aside>
     </div>
   );
 }

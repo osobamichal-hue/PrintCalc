@@ -14,7 +14,7 @@ export function CustomerSelect({ customers, value, onChange, className }: Props)
     <select
       className={
         className ??
-        "w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100"
+        "w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm text-ink"
       }
       value={value}
       onChange={(e) =>

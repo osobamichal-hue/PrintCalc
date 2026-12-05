@@ -144,7 +144,7 @@ export default function PurchaseInvoiceDetailPage({ params }: { params: { id: st
   if (!inv) {
     return (
       <div className="space-y-4">
-        {msg ? <StatusBanner message={msg} /> : <p className="text-sm text-zinc-500">Načítám…</p>}
+        {msg ? <StatusBanner message={msg} /> : <p className="text-sm text-muted">Načítám…</p>}
       </div>
     );
   }
@@ -184,11 +184,11 @@ export default function PurchaseInvoiceDetailPage({ params }: { params: { id: st
 
       {step === 1 && (
         <div className="grid gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800 md:grid-cols-2">
-          <div><span className="text-xs text-zinc-500">Dodavatel</span><p>{inv.supplierName}</p></div>
-          <div><span className="text-xs text-zinc-500">IČO / DIČ</span><p>{inv.supplierCompanyId ?? "—"} / {inv.supplierVatId ?? "—"}</p></div>
-          <div><span className="text-xs text-zinc-500">Vystaveno</span><p>{new Date(inv.issueDate).toLocaleDateString("cs-CZ")}</p></div>
-          <div><span className="text-xs text-zinc-500">Celkem</span><p>{inv.totalAmount.toLocaleString("cs-CZ")} Kč</p></div>
-          {inv.notes && <div className="md:col-span-2"><span className="text-xs text-zinc-500">Poznámka</span><p>{inv.notes}</p></div>}
+          <div><span className="text-xs text-muted">Dodavatel</span><p>{inv.supplierName}</p></div>
+          <div><span className="text-xs text-muted">IČO / DIČ</span><p>{inv.supplierCompanyId ?? "—"} / {inv.supplierVatId ?? "—"}</p></div>
+          <div><span className="text-xs text-muted">Vystaveno</span><p>{new Date(inv.issueDate).toLocaleDateString("cs-CZ")}</p></div>
+          <div><span className="text-xs text-muted">Celkem</span><p>{inv.totalAmount.toLocaleString("cs-CZ")} Kč</p></div>
+          {inv.notes && <div className="md:col-span-2"><span className="text-xs text-muted">Poznámka</span><p>{inv.notes}</p></div>}
         </div>
       )}
 

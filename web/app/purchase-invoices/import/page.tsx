@@ -65,7 +65,7 @@ export default function ImportPurchaseInvoicePage() {
           if (f) onDrop(f);
         }}
       >
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="text-sm text-muted">
           Přetáhněte soubor sem nebo{" "}
           <label className="cursor-pointer text-sky-600 hover:underline dark:text-sky-400">
             vyberte ze disku
@@ -81,7 +81,7 @@ export default function ImportPurchaseInvoicePage() {
           </label>
         </p>
         {file && (
-          <p className="mt-3 text-sm font-medium text-zinc-800 dark:text-zinc-200">
+          <p className="mt-3 text-sm font-medium text-ink">
             {file.name} ({Math.round(file.size / 1024)} KB)
           </p>
         )}

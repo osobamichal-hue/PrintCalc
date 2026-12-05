@@ -232,15 +232,15 @@ export default function CustomersPage() {
           <tbody className={tableBody}>
             {loading ? (
               <tr>
-                <td colSpan={5} className="px-3 py-8 text-center text-zinc-500">
+                <td colSpan={5} className="px-3 py-8 text-center text-muted">
                   Načítám…
                 </td>
               </tr>
             ) : items.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-3 py-8 text-center text-zinc-500">
+                <td colSpan={5} className="px-3 py-8 text-center text-muted">
                   Zatím žádní zákazníci.{" "}
-                  <button type="button" className="text-amber-600 hover:underline dark:text-amber-400" onClick={openNew}>
+                  <button type="button" className="text-accent hover:underline" onClick={openNew}>
                     Přidat prvního
                   </button>
                 </td>
@@ -248,10 +248,10 @@ export default function CustomersPage() {
             ) : (
               items.map((c) => (
                 <tr key={c.id} className="hover:bg-[var(--row-hover)]">
-                  <td className="px-3 py-2 font-medium text-zinc-800 dark:text-zinc-200">{c.name}</td>
-                  <td className="px-3 py-2 text-zinc-500">{c.companyId ?? "—"}</td>
-                  <td className="px-3 py-2 text-zinc-500">{c.city ?? "—"}</td>
-                  <td className="px-3 py-2 text-zinc-500">{c.email ?? "—"}</td>
+                  <td className="px-3 py-2 font-medium text-ink">{c.name}</td>
+                  <td className="px-3 py-2 text-muted">{c.companyId ?? "—"}</td>
+                  <td className="px-3 py-2 text-muted">{c.city ?? "—"}</td>
+                  <td className="px-3 py-2 text-muted">{c.email ?? "—"}</td>
                   <td className="space-x-2 px-3 py-2 whitespace-nowrap">
                     <button type="button" className={linkAction} onClick={() => openEdit(c)}>
                       Upravit
