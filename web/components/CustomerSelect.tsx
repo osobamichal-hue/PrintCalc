@@ -21,7 +21,7 @@ export function CustomerSelect({ customers, value, onChange, className }: Props)
         onChange(e.target.value ? parseInt(e.target.value, 10) : "")
       }
     >
-      <option value="">— vyberte zákazníka —</option>
+      <option value="">Nevybráno</option>
       {customers.map((c) => (
         <option key={c.id} value={c.id}>
           {c.name}

@@ -30,8 +30,8 @@ type SourceKind = "orders" | "quotes" | "calculations";
 export default function InvoicesPage() {
   const router = useRouter();
   const [items, setItems] = useState<InvRow[]>([]);
-  const [orders, setOrders] = useState<{ id: number; number: string; title: string }[]>([]);
-  const [quotes, setQuotes] = useState<{ id: number; number: string; title: string }[]>([]);
+  const [orders, setOrders] = useState<{ id: number; number: string; title: string; totalAmount: number }[]>([]);
+  const [quotes, setQuotes] = useState<{ id: number; number: string; title: string; totalAmount: number }[]>([]);
   const [calcs, setCalcs] = useState<{ id: number; title: string; totalWithMargin: number }[]>([]);
   const [customers, setCustomers] = useState<Lookups["customers"]>([]);
   const [blankOpen, setBlankOpen] = useState(false);
@@ -46,8 +46,8 @@ export default function InvoicesPage() {
     try {
       const [invoiceRows, orderRows, quoteRows, calcRows, lookups] = await Promise.all([
         apiJson<InvRow[]>("/api/invoices"),
-        apiJson<{ id: number; number: string; title: string }[]>("/api/orders"),
-        apiJson<{ id: number; number: string; title: string }[]>("/api/quotes"),
+        apiJson<{ id: number; number: string; title: string; totalAmount: number }[]>("/api/orders"),
+        apiJson<{ id: number; number: string; title: string; totalAmount: number }[]>("/api/quotes"),
         apiJson<{ id: number; title: string; customerId: number | null; totalWithMargin: number }[]>("/api/calculations"),
         apiJson<Lookups>("/api/lookups"),
       ]);
@@ -141,10 +141,10 @@ export default function InvoicesPage() {
 
   const sourceItems =
     source === "orders"
-      ? orders.map((row) => ({ id: row.id, primary: row.number, secondary: row.title }))
+      ? orders.map((row) => ({ id: row.id, primary: row.number, secondary: row.title, amount: `${row.totalAmount} Kč` }))
       : source === "quotes"
-        ? quotes.map((row) => ({ id: row.id, primary: row.number, secondary: row.title }))
-        : calcs.map((row) => ({ id: row.id, primary: `#${row.id}`, secondary: `${row.title} (${row.totalWithMargin} Kč)` }));
+        ? quotes.map((row) => ({ id: row.id, primary: row.number, secondary: row.title, amount: `${row.totalAmount} Kč` }))
+        : calcs.map((row) => ({ id: row.id, primary: `#${row.id}`, secondary: row.title, amount: `${row.totalWithMargin} Kč` }));
 
   const sourceTitle =
     source === "orders" ? "Převzít ze zakázek" : source === "quotes" ? "Převzít z nabídek" : "Převzít z kalkulací";

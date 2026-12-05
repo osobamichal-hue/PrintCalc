@@ -1,11 +1,11 @@
 ﻿"use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Modal } from "@/components/ui/Modal";
+import { EditorFrame } from "@/components/ui/EditorFrame";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBanner } from "@/components/ui/StatusBanner";
 import { apiJson, apiVoid } from "@/lib/api";
-import { btnPrimary, btnSecondary, inputClass, labelClass, linkAction, linkDanger, tableBody, tableHead, tableWrap } from "@/lib/ui";
+import { btnPrimary, inputClass, labelClass, linkAction, linkDanger, tableBody, tableHead, tableWrap } from "@/lib/ui";
 
 type Printer = {
   id: number;
@@ -108,6 +108,55 @@ export default function PrintersPage() {
     }
   }
 
+  if (formOpen) {
+    return (
+      <EditorFrame
+        title={editId ? "Upravit tiskárnu" : "Nová tiskárna"}
+        onBack={closeForm}
+        onSave={() => {
+          const formEl = document.getElementById("printer-form") as HTMLFormElement | null;
+          formEl?.requestSubmit();
+        }}
+      >
+        {msg && <StatusBanner message={msg} />}
+        <form id="printer-form" onSubmit={(e) => void save(e)} className="max-w-3xl grid gap-3 sm:grid-cols-2">
+          <label className={labelClass}>
+            Název
+            <input className={inputClass} value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} required />
+          </label>
+          <label className={labelClass}>
+            Technologie
+            <select className={inputClass} value={form.kind} onChange={(e) => setForm((f) => ({ ...f, kind: e.target.value }))}>
+              {kinds.map((k) => (
+                <option key={k} value={k}>{kindLabel(k)}</option>
+              ))}
+            </select>
+          </label>
+          <label className={labelClass}>
+            Sazba (Kč/h)
+            <input type="number" step="0.01" className={inputClass} value={form.hourlyRate} onChange={(e) => setForm((f) => ({ ...f, hourlyRate: parseFloat(e.target.value) || 0 }))} />
+          </label>
+          <label className={labelClass}>
+            Spotřeba (kWh/h)
+            <input type="number" step="0.001" className={inputClass} value={form.kwhPerHour} onChange={(e) => setForm((f) => ({ ...f, kwhPerHour: parseFloat(e.target.value) || 0 }))} />
+          </label>
+          <label className={labelClass}>
+            Poplatek za spuštění (Kč)
+            <input type="number" step="0.01" className={inputClass} value={form.startFeePerPrint} onChange={(e) => setForm((f) => ({ ...f, startFeePerPrint: parseFloat(e.target.value) || 0 }))} />
+          </label>
+          <label className={labelClass}>
+            Objem tisku
+            <input className={inputClass} placeholder="např. 220×220×250 mm" value={form.maxVolumeDescription} onChange={(e) => setForm((f) => ({ ...f, maxVolumeDescription: e.target.value }))} />
+          </label>
+          <label className={`${labelClass} sm:col-span-2`}>
+            Poznámka
+            <input className={inputClass} value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />
+          </label>
+        </form>
+      </EditorFrame>
+    );
+  }
+
   return (
     <div className="space-y-4">
       <PageHeader title="Tiskárny" description="Evidence tiskáren, sazeb a spotřeby.">
@@ -143,7 +192,7 @@ export default function PrintersPage() {
               items.map((p) => (
                 <tr key={p.id} className="hover:bg-[var(--row-hover)]">
                   <td className="px-3 py-2 font-medium text-zinc-800 dark:text-zinc-200">{p.name}</td>
-                  <td className="px-3 py-2 text-zinc-500">{p.kind}</td>
+                  <td className="px-3 py-2 text-muted">{kindLabel(p.kind)}</td>
                   <td className="px-3 py-2 text-zinc-500">{p.hourlyRate}</td>
                   <td className="px-3 py-2 text-zinc-500">{p.startFeePerPrint}</td>
                   <td className="space-x-2 px-3 py-2 whitespace-nowrap">
@@ -161,57 +210,12 @@ export default function PrintersPage() {
         </table>
       </div>
 
-      <Modal
-        open={formOpen}
-        onClose={closeForm}
-        title={editId ? "Upravit tiskárnu" : "Nová tiskárna"}
-        footer={
-          <>
-            <button type="button" onClick={closeForm} className={btnSecondary}>
-              Zrušit
-            </button>
-            <button type="submit" form="printer-form" className={btnPrimary}>
-              Uložit
-            </button>
-          </>
-        }
-      >
-        {msg && formOpen && <StatusBanner message={msg} />}
-        <form id="printer-form" onSubmit={(e) => void save(e)} className="mt-3 grid gap-3 sm:grid-cols-2">
-          <label className={labelClass}>
-            Název *
-            <input className={inputClass} value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
-          </label>
-          <label className={labelClass}>
-            Typ
-            <select className={inputClass} value={form.kind} onChange={(e) => setForm((f) => ({ ...f, kind: e.target.value }))}>
-              {kinds.map((k) => (
-                <option key={k} value={k}>{k}</option>
-              ))}
-            </select>
-          </label>
-          <label className={labelClass}>
-            Hodinovka (Kč/h)
-            <input type="number" step="0.01" className={inputClass} value={form.hourlyRate} onChange={(e) => setForm((f) => ({ ...f, hourlyRate: parseFloat(e.target.value) || 0 }))} />
-          </label>
-          <label className={labelClass}>
-            kWh/h
-            <input type="number" step="0.001" className={inputClass} value={form.kwhPerHour} onChange={(e) => setForm((f) => ({ ...f, kwhPerHour: parseFloat(e.target.value) || 0 }))} />
-          </label>
-          <label className={labelClass}>
-            Start fee / tisk (Kč)
-            <input type="number" step="0.01" className={inputClass} value={form.startFeePerPrint} onChange={(e) => setForm((f) => ({ ...f, startFeePerPrint: parseFloat(e.target.value) || 0 }))} />
-          </label>
-          <label className={`${labelClass} sm:col-span-2`}>
-            Objem (popis)
-            <input className={inputClass} value={form.maxVolumeDescription} onChange={(e) => setForm((f) => ({ ...f, maxVolumeDescription: e.target.value }))} />
-          </label>
-          <label className={`${labelClass} sm:col-span-2`}>
-            Poznámka
-            <input className={inputClass} value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />
-          </label>
-        </form>
-      </Modal>
     </div>
   );
+}
+
+function kindLabel(kind: string) {
+  if (kind === "Fff" || kind === "FFF") return "FFF";
+  if (kind === "Sla" || kind === "SLA") return "SLA";
+  return kind;
 }

@@ -5,9 +5,10 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { CustomerSelect } from "@/components/CustomerSelect";
 import { DocumentChain } from "@/components/DocumentChain";
+import { LineTable } from "@/components/LineTable";
 import { apiJson, apiVoid } from "@/lib/api";
 import { QUOTE_STATUS } from "@/lib/status";
-import { btnPrimary, btnSecondary, fieldClass, inputClass, linkAction } from "@/lib/ui";
+import { btnPrimary, btnSecondary, inputClass, labelClass } from "@/lib/ui";
 import type { Lookups } from "@/lib/types";
 
 type Line = {
@@ -135,17 +136,22 @@ export default function QuoteDetailPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">
-          Nabídka {data.number}
-        </h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <Link href="/quotes" className="text-sm text-accent hover:underline">
+            ← Seznam
+          </Link>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">
+            Nabídka {data.number}
+          </h1>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => void createOrder()} className={btnSecondary}>
             Vytvořit zakázku
           </button>
-          <Link href="/quotes" className={linkAction}>
-            ← Seznam
-          </Link>
+          <button type="button" onClick={() => void save()} className={btnPrimary}>
+            Uložit
+          </button>
         </div>
       </div>
       <DocumentChain kind="quote" id={data.id} />
@@ -155,7 +161,7 @@ export default function QuoteDetailPage() {
         </div>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="text-[13px] text-muted">
+        <label className={labelClass}>
           Zákazník
           <div className="mt-1">
             <CustomerSelect
@@ -170,7 +176,7 @@ export default function QuoteDetailPage() {
             />
           </div>
         </label>
-        <label className="text-[13px] text-muted">
+        <label className={labelClass}>
           Název
           <input
             className={inputClass}
@@ -178,7 +184,7 @@ export default function QuoteDetailPage() {
             onChange={(e) => setData({ ...data, title: e.target.value })}
           />
         </label>
-        <label className="text-[13px] text-muted">
+        <label className={labelClass}>
           Stav
           <select
             className={inputClass}
@@ -193,7 +199,7 @@ export default function QuoteDetailPage() {
           </select>
         </label>
       </div>
-      <label className="text-[13px] text-muted">
+      <label className={labelClass}>
         Poznámka
         <textarea
           className={inputClass}
@@ -202,63 +208,7 @@ export default function QuoteDetailPage() {
           onChange={(e) => setData({ ...data, notes: e.target.value || null })}
         />
       </label>
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-medium text-muted">Řádky</h2>
-          <button
-            type="button"
-            onClick={addLine}
-            className={linkAction}
-          >
-            + řádek
-          </button>
-        </div>
-        {data.lines.map((l, i) => (
-          <div
-            key={l.id}
-            className="grid gap-2 rounded-lg border border-line bg-wash p-2 sm:grid-cols-12"
-          >
-            <input
-              className={`sm:col-span-5 ${fieldClass}`}
-              value={l.description}
-              onChange={(e) => updateLine(i, { description: e.target.value })}
-            />
-            <input
-              type="number"
-              className={`sm:col-span-2 ${fieldClass}`}
-              value={l.quantity}
-              onChange={(e) =>
-                updateLine(i, { quantity: parseFloat(e.target.value) || 0 })
-              }
-            />
-            <input
-              type="number"
-              className={`sm:col-span-2 ${fieldClass}`}
-              value={l.unitPrice}
-              onChange={(e) =>
-                updateLine(i, { unitPrice: parseFloat(e.target.value) || 0 })
-              }
-            />
-            <span className="sm:col-span-2 self-center text-sm text-muted">
-              {l.lineTotal} Kč
-            </span>
-            <button
-              type="button"
-              className="sm:col-span-1 text-xs text-red-400"
-              onClick={() => removeLine(i)}
-            >
-              ×
-            </button>
-          </div>
-        ))}
-      </div>
-      <button
-        type="button"
-        onClick={() => void save()}
-        className={btnPrimary}
-      >
-        Uložit
-      </button>
+      <LineTable lines={data.lines} onChange={updateLine} onRemove={removeLine} onAdd={addLine} />
     </div>
   );
 }

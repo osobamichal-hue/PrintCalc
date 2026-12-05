@@ -1,11 +1,11 @@
 ﻿"use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Modal } from "@/components/ui/Modal";
+import { EditorFrame, FormSection } from "@/components/ui/EditorFrame";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBanner } from "@/components/ui/StatusBanner";
 import { apiJson, apiVoid } from "@/lib/api";
-import { btnPrimary, btnSecondary, inputClass, labelClass, linkAction, linkDanger, tableBody, tableHead, tableWrap } from "@/lib/ui";
+import { btnPrimary, inputClass, labelClass, linkAction, linkDanger, tableBody, tableHead, tableWrap } from "@/lib/ui";
 import type { Customer, CustomerWrite } from "@/lib/types";
 
 const emptyForm = (): CustomerWrite => ({
@@ -124,6 +124,90 @@ export default function CustomersPage() {
     }
   }
 
+  if (formOpen) {
+    return (
+      <EditorFrame
+        title={editId ? "Upravit zákazníka" : "Nový zákazník"}
+        onBack={closeForm}
+        onSave={() => {
+          const formEl = document.getElementById("customer-form") as HTMLFormElement | null;
+          formEl?.requestSubmit();
+        }}
+      >
+        {status && <StatusBanner message={status} />}
+        <form id="customer-form" onSubmit={(e) => void onSave(e)} className="max-w-3xl space-y-8">
+          <FormSection title="Zákazník">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className={labelClass}>
+                Název
+                <input className={inputClass} value={form.name ?? ""} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} required />
+              </label>
+              <label className={labelClass}>
+                IČ
+                <input className={inputClass} value={form.companyId ?? ""} onChange={(e) => setForm((f) => ({ ...f, companyId: e.target.value }))} />
+              </label>
+              <label className={labelClass}>
+                DIČ
+                <input className={inputClass} value={form.vatId ?? ""} onChange={(e) => setForm((f) => ({ ...f, vatId: e.target.value }))} />
+              </label>
+            </div>
+          </FormSection>
+          <FormSection title="Adresa a kontakt">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className={`${labelClass} sm:col-span-2`}>
+                Ulice
+                <input className={inputClass} value={form.street ?? ""} onChange={(e) => setForm((f) => ({ ...f, street: e.target.value }))} />
+              </label>
+              <label className={labelClass}>
+                Město
+                <input className={inputClass} value={form.city ?? ""} onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))} />
+              </label>
+              <label className={labelClass}>
+                PSČ
+                <input className={inputClass} value={form.zip ?? ""} onChange={(e) => setForm((f) => ({ ...f, zip: e.target.value }))} />
+              </label>
+              <label className={labelClass}>
+                E-mail
+                <input className={inputClass} value={form.email ?? ""} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} />
+              </label>
+              <label className={labelClass}>
+                Telefon
+                <input className={inputClass} value={form.phone ?? ""} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} />
+              </label>
+            </div>
+          </FormSection>
+          <FormSection title="Fakturace">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className={labelClass}>
+                Splatnost (dny)
+                <input
+                  type="number"
+                  min={1}
+                  className={inputClass}
+                  value={form.invoiceDueDays ?? ""}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      invoiceDueDays: e.target.value ? parseInt(e.target.value, 10) : null,
+                    }))
+                  }
+                />
+              </label>
+              <label className={labelClass}>
+                Platba
+                <input
+                  className={inputClass}
+                  value={form.preferredPaymentMethod ?? ""}
+                  onChange={(e) => setForm((f) => ({ ...f, preferredPaymentMethod: e.target.value }))}
+                />
+              </label>
+            </div>
+          </FormSection>
+        </form>
+      </EditorFrame>
+    );
+  }
+
   return (
     <div className="space-y-4">
       <PageHeader title="Zákazníci" description="Evidence zákazníků a fakturačních údajů.">
@@ -183,81 +267,6 @@ export default function CustomersPage() {
         </table>
       </div>
 
-      <Modal
-        open={formOpen}
-        onClose={closeForm}
-        title={editId ? `Upravit zákazníka` : "Nový zákazník"}
-        size="xl"
-        footer={
-          <>
-            <button type="button" onClick={closeForm} className={btnSecondary}>
-              Zrušit
-            </button>
-            <button type="submit" form="customer-form" className={btnPrimary}>
-              Uložit
-            </button>
-          </>
-        }
-      >
-        {status && <StatusBanner message={status} />}
-        <form id="customer-form" onSubmit={(e) => void onSave(e)} className="mt-3 grid gap-3 sm:grid-cols-2">
-          <label className={labelClass}>
-            Název *
-            <input className={inputClass} value={form.name ?? ""} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
-          </label>
-          <label className={labelClass}>
-            IČ
-            <input className={inputClass} value={form.companyId ?? ""} onChange={(e) => setForm((f) => ({ ...f, companyId: e.target.value }))} />
-          </label>
-          <label className={labelClass}>
-            DIČ
-            <input className={inputClass} value={form.vatId ?? ""} onChange={(e) => setForm((f) => ({ ...f, vatId: e.target.value }))} />
-          </label>
-          <label className={labelClass}>
-            Ulice
-            <input className={inputClass} value={form.street ?? ""} onChange={(e) => setForm((f) => ({ ...f, street: e.target.value }))} />
-          </label>
-          <label className={labelClass}>
-            Město
-            <input className={inputClass} value={form.city ?? ""} onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))} />
-          </label>
-          <label className={labelClass}>
-            PSČ
-            <input className={inputClass} value={form.zip ?? ""} onChange={(e) => setForm((f) => ({ ...f, zip: e.target.value }))} />
-          </label>
-          <label className={labelClass}>
-            E-mail
-            <input className={inputClass} value={form.email ?? ""} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} />
-          </label>
-          <label className={labelClass}>
-            Telefon
-            <input className={inputClass} value={form.phone ?? ""} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} />
-          </label>
-          <label className={labelClass}>
-            Splatnost faktur (dny)
-            <input
-              type="number"
-              min={1}
-              className={inputClass}
-              value={form.invoiceDueDays ?? ""}
-              onChange={(e) =>
-                setForm((f) => ({
-                  ...f,
-                  invoiceDueDays: e.target.value ? parseInt(e.target.value, 10) : null,
-                }))
-              }
-            />
-          </label>
-          <label className={labelClass}>
-            Platební metoda
-            <input
-              className={inputClass}
-              value={form.preferredPaymentMethod ?? ""}
-              onChange={(e) => setForm((f) => ({ ...f, preferredPaymentMethod: e.target.value }))}
-            />
-          </label>
-        </form>
-      </Modal>
     </div>
   );
 }

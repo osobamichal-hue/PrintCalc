@@ -5,7 +5,7 @@ import { Modal } from "@/components/ui/Modal";
 import { StatusBanner } from "@/components/ui/StatusBanner";
 import { btnPrimary, btnSecondary } from "@/lib/ui";
 
-export type SourceItem = { id: number; primary: string; secondary?: string };
+export type SourceItem = { id: number; primary: string; secondary?: string; amount?: string };
 
 export function SourcePickDialog({
   open,
@@ -46,8 +46,13 @@ export function SourcePickDialog({
           <button type="button" onClick={onClose} className={btnSecondary}>
             Zrušit
           </button>
-          <button type="button" onClick={() => onConfirm(selected, detailed)} className={btnPrimary}>
-            Vytvořit a otevřít
+          <button
+            type="button"
+            disabled={selected.length === 0}
+            onClick={() => onConfirm(selected, detailed)}
+            className={`${btnPrimary} disabled:opacity-50`}
+          >
+            {selected.length > 0 ? `Vytvořit (${selected.length})` : "Vytvořit"}
           </button>
         </>
       }
@@ -56,17 +61,17 @@ export function SourcePickDialog({
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         {extra}
         {showDetailed && (
-          <label className="flex items-center gap-2 pb-1 text-sm text-zinc-600 dark:text-zinc-300">
+          <label className="flex items-center gap-2 pb-1 text-sm text-ink">
             <input type="checkbox" checked={detailed} onChange={(e) => setDetailed(e.target.checked)} />
-            Detailní řádky
+            Rozepsat na jednotlivé položky
           </label>
         )}
       </div>
-      <div className="max-h-64 overflow-y-auto rounded border border-zinc-200 dark:border-zinc-800">
+      <div className="max-h-72 overflow-y-auto rounded-lg border border-line">
         {items.map((row) => (
           <label
             key={row.id}
-            className="flex cursor-pointer items-center gap-2 border-b border-zinc-200 px-2 py-1.5 text-sm hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-800/50"
+            className="flex cursor-pointer items-center gap-3 border-b border-line px-3 py-2 text-sm last:border-b-0 hover:bg-[var(--row-hover)]"
           >
             <input
               type="checkbox"
@@ -76,11 +81,12 @@ export function SourcePickDialog({
                 else setSelected((current) => current.filter((id) => id !== row.id));
               }}
             />
-            <span className="font-mono text-zinc-500">{row.primary}</span>
-            {row.secondary && <span>{row.secondary}</span>}
+            <span className="w-28 shrink-0 font-mono text-muted">{row.primary}</span>
+            <span className="min-w-0 flex-1 truncate text-ink">{row.secondary}</span>
+            {row.amount && <span className="shrink-0 tabular-nums text-muted">{row.amount}</span>}
           </label>
         ))}
-        {items.length === 0 && <p className="px-2 py-3 text-sm text-zinc-500">Nic k převzetí.</p>}
+        {items.length === 0 && <p className="px-3 py-4 text-sm text-muted">Nic k převzetí.</p>}
       </div>
     </Modal>
   );

@@ -229,6 +229,7 @@ export default function ModelsPage() {
         open={previewId !== null}
         onClose={() => setPreviewId(null)}
         title={previewModel ? `Náhled: ${previewModel.name}` : "Náhled modelu"}
+        size="xl"
         footer={
           <button type="button" onClick={() => setPreviewId(null)} className={btnSecondary}>
             Zavřít

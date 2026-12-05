@@ -26,7 +26,7 @@ type OrderRow = {
   createdAt: string;
 };
 
-type QuotePick = { id: number; number: string; title: string; customerId: number };
+type QuotePick = { id: number; number: string; title: string; customerId: number; totalAmount: number };
 
 export default function OrdersPage() {
   const router = useRouter();
@@ -203,6 +203,7 @@ export default function OrdersPage() {
           id: quote.id,
           primary: quote.number,
           secondary: quote.title,
+          amount: `${quote.totalAmount} Kč`,
         }))}
         onClose={() => setPickOpen(false)}
         onConfirm={(ids, detailed) => void createFromQuotes(ids, detailed)}

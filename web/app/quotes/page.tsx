@@ -213,6 +213,7 @@ export default function QuotesPage() {
           id: calc.id,
           primary: `#${calc.id}`,
           secondary: calc.title,
+          amount: calc.totalWithMargin != null ? `${calc.totalWithMargin} Kč` : undefined,
         }))}
         extra={
           <label className={labelClass}>

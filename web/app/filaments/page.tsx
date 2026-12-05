@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { PurchaseInvoiceList } from "@/components/PurchaseInvoiceList";
+import { EditorFrame, FormSection } from "@/components/ui/EditorFrame";
 import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBanner } from "@/components/ui/StatusBanner";
 import { apiJson, apiVoid } from "@/lib/api";
-import { btnDanger, btnPrimary, btnSecondary, inputClass, labelClass, linkDanger, tableBody, tableHead, tableWrap } from "@/lib/ui";
+import { btnPrimary, btnSecondary, inputClass, labelClass, linkDanger, tableBody, tableHead, tableWrap } from "@/lib/ui";
 
 type FilamentType = {
   id: number;
@@ -351,6 +352,88 @@ export default function FilamentsPage() {
     </div>
   );
 
+  if (modal === "type" || modal === "editType") {
+    const formId = modal === "type" ? "type-form" : "edit-type-form";
+    return (
+      <EditorFrame
+        title={modal === "type" ? "Nový typ filamentu" : "Upravit typ filamentu"}
+        onBack={closeModal}
+        saveLabel={modal === "type" ? "Přidat" : "Uložit"}
+        onSave={() => (document.getElementById(formId) as HTMLFormElement | null)?.requestSubmit()}
+      >
+        {msg && <StatusBanner message={msg} />}
+        <form
+          id={formId}
+          onSubmit={(e) => void (modal === "type" ? addType(e) : saveType(e))}
+          className="max-w-3xl space-y-8"
+        >
+          <FormSection title="Materiál">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className={labelClass}>
+                Název
+                <input className={inputClass} value={typeForm.name} onChange={(e) => setTypeForm((f) => ({ ...f, name: e.target.value }))} required />
+              </label>
+              <label className={labelClass}>
+                Výrobce
+                <input className={inputClass} value={typeForm.manufacturer} onChange={(e) => setTypeForm((f) => ({ ...f, manufacturer: e.target.value }))} />
+              </label>
+              <label className={labelClass}>
+                Barva
+                <input className={inputClass} value={typeForm.color} onChange={(e) => setTypeForm((f) => ({ ...f, color: e.target.value }))} />
+              </label>
+              <label className={labelClass}>
+                Průměr (mm)
+                <input type="number" step="0.01" className={inputClass} value={typeForm.diameterMm} onChange={(e) => setTypeForm((f) => ({ ...f, diameterMm: parseFloat(e.target.value) || 1.75 }))} />
+              </label>
+            </div>
+          </FormSection>
+          <FormSection title="Cena a zásoba">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className={labelClass}>
+                Cena (Kč/kg)
+                <input type="number" step="0.01" min={0} className={inputClass} value={typeForm.averagePricePerKg} onChange={(e) => setTypeForm((f) => ({ ...f, averagePricePerKg: parseFloat(e.target.value) || 0 }))} />
+              </label>
+              <label className={labelClass}>
+                Minimální zásoba (kg)
+                <input type="number" step="0.001" min={0} className={inputClass} value={typeForm.minStockKg} onChange={(e) => setTypeForm((f) => ({ ...f, minStockKg: parseFloat(e.target.value) || 0 }))} />
+              </label>
+            </div>
+            <p className="text-xs text-muted">Cena je vážený průměr ze skladu. Příjem nebo úprava šarže ji přepočítá.</p>
+          </FormSection>
+          <details className="rounded-lg border border-line px-3 py-2">
+            <summary className="cursor-pointer text-sm text-ink">Tiskové parametry a poznámka</summary>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <label className={labelClass}>
+                Hustota (g/cm³)
+                <input type="number" step="0.01" className={inputClass} value={typeForm.densityGPerCm3} onChange={(e) => setTypeForm((f) => ({ ...f, densityGPerCm3: parseFloat(e.target.value) || 0 }))} />
+              </label>
+              <label className={labelClass}>
+                Tryska od (°C)
+                <input type="number" className={inputClass} value={typeForm.nozzleTempMinC} onChange={(e) => setTypeForm((f) => ({ ...f, nozzleTempMinC: e.target.value }))} />
+              </label>
+              <label className={labelClass}>
+                Tryska do (°C)
+                <input type="number" className={inputClass} value={typeForm.nozzleTempMaxC} onChange={(e) => setTypeForm((f) => ({ ...f, nozzleTempMaxC: e.target.value }))} />
+              </label>
+              <label className={labelClass}>
+                Podložka od (°C)
+                <input type="number" className={inputClass} value={typeForm.bedTempMinC} onChange={(e) => setTypeForm((f) => ({ ...f, bedTempMinC: e.target.value }))} />
+              </label>
+              <label className={labelClass}>
+                Podložka do (°C)
+                <input type="number" className={inputClass} value={typeForm.bedTempMaxC} onChange={(e) => setTypeForm((f) => ({ ...f, bedTempMaxC: e.target.value }))} />
+              </label>
+              <label className={`${labelClass} sm:col-span-2`}>
+                Poznámka
+                <textarea className={`${inputClass} h-20 py-2`} value={typeForm.notes} onChange={(e) => setTypeForm((f) => ({ ...f, notes: e.target.value }))} />
+              </label>
+            </div>
+          </details>
+        </form>
+      </EditorFrame>
+    );
+  }
+
   return (
     <div className="space-y-4">
       <PageHeader title="Sklad" description="Šarže na skladě. Katalog materiálu, historie pohybů a přijaté faktury jsou záložky.">
@@ -508,69 +591,6 @@ export default function FilamentsPage() {
       {tab === "purchases" && <PurchaseInvoiceList />}
 
       <Modal
-        open={modal === "type"}
-        onClose={closeModal}
-        title="Nový typ filamentu"
-        footer={
-          <>
-            <button type="button" onClick={closeModal} className={btnSecondary}>Zrušit</button>
-            <button type="submit" form="type-form" className={btnPrimary}>Přidat</button>
-          </>
-        }
-      >
-        {msg && modal === "type" && <StatusBanner message={msg} />}
-        <form id="type-form" onSubmit={(e) => void addType(e)} className="mt-3 space-y-3">
-          <input placeholder="Název *" className={inputClass.replace("mt-1 ", "")} value={typeForm.name} onChange={(e) => setTypeForm((f) => ({ ...f, name: e.target.value }))} />
-          <input placeholder="Výrobce" className={inputClass.replace("mt-1 ", "")} value={typeForm.manufacturer} onChange={(e) => setTypeForm((f) => ({ ...f, manufacturer: e.target.value }))} />
-          <div className="grid grid-cols-2 gap-2">
-            <input type="number" step="0.01" title="Průměr mm" placeholder="Průměr mm" className={inputClass.replace("mt-1 ", "")} value={typeForm.diameterMm} onChange={(e) => setTypeForm((f) => ({ ...f, diameterMm: parseFloat(e.target.value) || 1.75 }))} />
-            <input placeholder="Barva" className={inputClass.replace("mt-1 ", "")} value={typeForm.color} onChange={(e) => setTypeForm((f) => ({ ...f, color: e.target.value }))} />
-          </div>
-          <label className={labelClass}>
-            Kč/kg
-            <input type="number" step="0.01" min={0} className={inputClass} value={typeForm.averagePricePerKg} onChange={(e) => setTypeForm((f) => ({ ...f, averagePricePerKg: parseFloat(e.target.value) || 0 }))} />
-          </label>
-          <p className="text-xs text-zinc-500">Vážený průměr ze skladu; lze nastavit ručně (příjem / úprava dávky průměr přepočítá).</p>
-          <label className={labelClass}>
-            Min. zásoba (kg)
-            <input type="number" step="0.001" min={0} className={inputClass} value={typeForm.minStockKg} onChange={(e) => setTypeForm((f) => ({ ...f, minStockKg: parseFloat(e.target.value) || 0 }))} />
-          </label>
-        </form>
-      </Modal>
-
-      <Modal
-        open={modal === "editType"}
-        onClose={closeModal}
-        title={`Upravit typ${editTypeId ? ` #${editTypeId}` : ""}`}
-        footer={
-          <>
-            <button type="button" onClick={closeModal} className={btnSecondary}>Zrušit</button>
-            <button type="submit" form="edit-type-form" className={btnPrimary}>Uložit</button>
-          </>
-        }
-      >
-        {msg && modal === "editType" && <StatusBanner message={msg} />}
-        <form id="edit-type-form" onSubmit={(e) => void saveType(e)} className="mt-3 space-y-3">
-          <input placeholder="Název *" className={inputClass.replace("mt-1 ", "")} value={typeForm.name} onChange={(e) => setTypeForm((f) => ({ ...f, name: e.target.value }))} />
-          <input placeholder="Výrobce" className={inputClass.replace("mt-1 ", "")} value={typeForm.manufacturer} onChange={(e) => setTypeForm((f) => ({ ...f, manufacturer: e.target.value }))} />
-          <div className="grid grid-cols-2 gap-2">
-            <input type="number" step="0.01" placeholder="Průměr mm" className={inputClass.replace("mt-1 ", "")} value={typeForm.diameterMm} onChange={(e) => setTypeForm((f) => ({ ...f, diameterMm: parseFloat(e.target.value) || 1.75 }))} />
-            <input placeholder="Barva" className={inputClass.replace("mt-1 ", "")} value={typeForm.color} onChange={(e) => setTypeForm((f) => ({ ...f, color: e.target.value }))} />
-          </div>
-          <label className={labelClass}>
-            Kč/kg
-            <input type="number" step="0.01" min={0} className={inputClass} value={typeForm.averagePricePerKg} onChange={(e) => setTypeForm((f) => ({ ...f, averagePricePerKg: parseFloat(e.target.value) || 0 }))} />
-          </label>
-          <p className="text-xs text-zinc-500">Vážený průměr ze skladu; lze nastavit ručně (příjem / úprava dávky průměr přepočítá).</p>
-          <label className={labelClass}>
-            Min. zásoba (kg)
-            <input type="number" step="0.001" min={0} className={inputClass} value={typeForm.minStockKg} onChange={(e) => setTypeForm((f) => ({ ...f, minStockKg: parseFloat(e.target.value) || 0 }))} />
-          </label>
-          <textarea placeholder="Poznámky" className={inputClass.replace("mt-1 ", "")} value={typeForm.notes} onChange={(e) => setTypeForm((f) => ({ ...f, notes: e.target.value }))} />
-        </form>
-      </Modal>
-
-      <Modal
         open={modal === "editStock"}
         onClose={closeModal}
         title={`Upravit skladovou kartu${editStockId ? ` #${editStockId}` : ""}`}
@@ -582,14 +602,17 @@ export default function FilamentsPage() {
         }
       >
         {msg && modal === "editStock" && <StatusBanner message={msg} />}
-        <form id="edit-stock-form" onSubmit={(e) => void saveStock(e)} className="mt-3 space-y-3">
+        <form id="edit-stock-form" onSubmit={(e) => void saveStock(e)} className="space-y-3">
           <label className={labelClass}>
-            Kč/kg
+            Cena (Kč/kg)
             <input type="number" step="0.01" min={0} className={inputClass} value={stockForm.purchasePricePerKg} onChange={(e) => setStockForm((f) => ({ ...f, purchasePricePerKg: parseFloat(e.target.value) || 0 }))} />
           </label>
-          <p className="text-xs text-zinc-500">Po uložení se přepočítá průměrná Kč/kg u typu filamentu.</p>
-          <div className="grid grid-cols-2 gap-2">
-            <input placeholder="Šarže / lot" className={inputClass.replace("mt-1 ", "")} value={stockForm.lotNumber} onChange={(e) => setStockForm((f) => ({ ...f, lotNumber: e.target.value }))} />
+          <p className="text-xs text-muted">Po uložení se přepočítá průměrná cena typu.</p>
+          <div className="grid grid-cols-2 gap-3">
+            <label className={labelClass}>
+              Šarže
+              <input className={inputClass} value={stockForm.lotNumber} onChange={(e) => setStockForm((f) => ({ ...f, lotNumber: e.target.value }))} />
+            </label>
             <label className={labelClass}>
               Expirace
               <input type="date" className={inputClass} value={stockForm.expirationDate} onChange={(e) => setStockForm((f) => ({ ...f, expirationDate: e.target.value }))} />
@@ -599,7 +622,10 @@ export default function FilamentsPage() {
             Počet kusů
             <input type="number" min={1} className={inputClass} value={stockForm.pieceCount} onChange={(e) => setStockForm((f) => ({ ...f, pieceCount: parseInt(e.target.value, 10) || 1 }))} />
           </label>
-          <textarea placeholder="Poznámky" className={inputClass.replace("mt-1 ", "")} value={stockForm.notes} onChange={(e) => setStockForm((f) => ({ ...f, notes: e.target.value }))} />
+          <label className={labelClass}>
+            Poznámka
+            <textarea className={`${inputClass} h-20 py-2`} value={stockForm.notes} onChange={(e) => setStockForm((f) => ({ ...f, notes: e.target.value }))} />
+          </label>
         </form>
       </Modal>
 
@@ -615,27 +641,48 @@ export default function FilamentsPage() {
         }
       >
         {msg && modal === "receive" && <StatusBanner message={msg} />}
-        <form id="receive-form" onSubmit={(e) => void receive(e)} className="mt-3 space-y-3">
+        <form id="receive-form" onSubmit={(e) => void receive(e)} className="space-y-3">
           <label className={labelClass}>
             Typ
             <select className={inputClass} value={recv.filamentTypeId} onChange={(e) => setRecv((r) => ({ ...r, filamentTypeId: parseInt(e.target.value, 10) }))}>
               {types.map((t) => (<option key={t.id} value={t.id}>{t.name}</option>))}
             </select>
           </label>
-          <div className="grid grid-cols-2 gap-2">
-            <label className={labelClass}>kg<input type="number" step="0.001" className={inputClass} value={recv.weightKg} onChange={(e) => setRecv((r) => ({ ...r, weightKg: parseFloat(e.target.value) || 0 }))} /></label>
-            <label className={labelClass}>Kč/kg<input type="number" step="0.01" className={inputClass} value={recv.purchasePricePerKg} onChange={(e) => setRecv((r) => ({ ...r, purchasePricePerKg: parseFloat(e.target.value) || 0 }))} /></label>
-          </div>
-          <input placeholder="Dodavatel" className={inputClass.replace("mt-1 ", "")} value={recv.supplier} onChange={(e) => setRecv((r) => ({ ...r, supplier: e.target.value }))} />
-          <div className="grid grid-cols-2 gap-2">
-            <input placeholder="Šarže / lot" className={inputClass.replace("mt-1 ", "")} value={recv.lotNumber} onChange={(e) => setRecv((r) => ({ ...r, lotNumber: e.target.value }))} />
+          <div className="grid grid-cols-2 gap-3">
             <label className={labelClass}>
-              Expirace
-              <input type="date" className={inputClass} value={recv.expirationDate} onChange={(e) => setRecv((r) => ({ ...r, expirationDate: e.target.value }))} />
+              Množství (kg)
+              <input type="number" step="0.001" className={inputClass} value={recv.weightKg} onChange={(e) => setRecv((r) => ({ ...r, weightKg: parseFloat(e.target.value) || 0 }))} />
+            </label>
+            <label className={labelClass}>
+              Cena (Kč/kg)
+              <input type="number" step="0.01" className={inputClass} value={recv.purchasePricePerKg} onChange={(e) => setRecv((r) => ({ ...r, purchasePricePerKg: parseFloat(e.target.value) || 0 }))} />
             </label>
           </div>
-          <input placeholder="Poznámka ke kartě" className={inputClass.replace("mt-1 ", "")} value={recv.notes} onChange={(e) => setRecv((r) => ({ ...r, notes: e.target.value }))} />
-          <label className={labelClass}>Počet kusů<input type="number" min={1} className={inputClass} value={recv.pieceCount} onChange={(e) => setRecv((r) => ({ ...r, pieceCount: parseInt(e.target.value, 10) || 1 }))} /></label>
+          <details className="rounded-lg border border-line px-3 py-2">
+            <summary className="cursor-pointer text-sm text-ink">Doplnit</summary>
+            <div className="mt-3 space-y-3">
+              <label className={labelClass}>
+                Šarže
+                <input className={inputClass} value={recv.lotNumber} onChange={(e) => setRecv((r) => ({ ...r, lotNumber: e.target.value }))} />
+              </label>
+              <label className={labelClass}>
+                Expirace
+                <input type="date" className={inputClass} value={recv.expirationDate} onChange={(e) => setRecv((r) => ({ ...r, expirationDate: e.target.value }))} />
+              </label>
+              <label className={labelClass}>
+                Dodavatel
+                <input className={inputClass} value={recv.supplier} onChange={(e) => setRecv((r) => ({ ...r, supplier: e.target.value }))} />
+              </label>
+              <label className={labelClass}>
+                Počet kusů
+                <input type="number" min={1} className={inputClass} value={recv.pieceCount} onChange={(e) => setRecv((r) => ({ ...r, pieceCount: parseInt(e.target.value, 10) || 1 }))} />
+              </label>
+              <label className={labelClass}>
+                Poznámka
+                <input className={inputClass} value={recv.notes} onChange={(e) => setRecv((r) => ({ ...r, notes: e.target.value }))} />
+              </label>
+            </div>
+          </details>
         </form>
       </Modal>
 
@@ -646,7 +693,7 @@ export default function FilamentsPage() {
         footer={
           <>
             <button type="button" onClick={closeModal} className={btnSecondary}>Zrušit</button>
-            <button type="submit" form="issue-form" className={btnDanger}>Vyskladnit</button>
+            <button type="submit" form="issue-form" className={btnPrimary}>Vyskladnit</button>
           </>
         }
       >
@@ -658,8 +705,14 @@ export default function FilamentsPage() {
               {types.map((t) => (<option key={t.id} value={t.id}>{t.name}</option>))}
             </select>
           </label>
-          <label className={labelClass}>kg<input type="number" step="0.001" className={inputClass} value={issue.weightKg} onChange={(e) => setIssue((i) => ({ ...i, weightKg: parseFloat(e.target.value) || 0 }))} /></label>
-          <input placeholder="Poznámka" className={inputClass.replace("mt-1 ", "")} value={issue.note} onChange={(e) => setIssue((i) => ({ ...i, note: e.target.value }))} />
+          <label className={labelClass}>
+            Množství (kg)
+            <input type="number" step="0.001" className={inputClass} value={issue.weightKg} onChange={(e) => setIssue((i) => ({ ...i, weightKg: parseFloat(e.target.value) || 0 }))} />
+          </label>
+          <label className={labelClass}>
+            Poznámka
+            <input className={inputClass} value={issue.note} onChange={(e) => setIssue((i) => ({ ...i, note: e.target.value }))} />
+          </label>
         </form>
       </Modal>
     </div>

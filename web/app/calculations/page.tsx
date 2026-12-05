@@ -3,13 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DocumentChain } from "@/components/DocumentChain";
-import { Modal } from "@/components/ui/Modal";
+import { EditorFrame } from "@/components/ui/EditorFrame";
 import { ModelPreview3D } from "@/components/ModelPreview3D";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBanner } from "@/components/ui/StatusBanner";
 import { apiJson, apiVoid, downloadUrl } from "@/lib/api";
-import { btnPrimary, btnSecondary, fieldClass, labelClass, linkAction, linkDanger, linkMuted, tableBody, tableHead, tableWrap } from "@/lib/ui";
-import type { AppSettingRow, Lookups } from "@/lib/types";
+import { btnPrimary, fieldClass, labelClass, linkAction, linkDanger, linkMuted, tableBody, tableHead, tableWrap } from "@/lib/ui";
+import type { Lookups } from "@/lib/types";
 
 type CalcRow = {
   id: number;
@@ -36,37 +36,6 @@ type PriceQuote = {
   totalWithMargin: number;
   unitPriceForRequestedPiece: number;
 };
-
-type DiscountTier = { minPieces: number; discountPercent: number };
-
-const DEFAULT_DISCOUNT_TIERS: DiscountTier[] = [
-  { minPieces: 1, discountPercent: 0 },
-  { minPieces: 5, discountPercent: 5 },
-  { minPieces: 20, discountPercent: 12 },
-];
-
-function parseDiscountTiers(raw: string | undefined | null): DiscountTier[] {
-  if (!raw?.trim()) return DEFAULT_DISCOUNT_TIERS;
-  const tiers: DiscountTier[] = [];
-  for (const part of raw.split(";")) {
-    const idx = part.indexOf(":");
-    if (idx <= 0) continue;
-    const min = parseInt(part.slice(0, idx).trim(), 10);
-    const pct = parseFloat(part.slice(idx + 1).trim().replace(",", "."));
-    if (!Number.isFinite(min) || !Number.isFinite(pct)) continue;
-    tiers.push({ minPieces: Math.max(1, min), discountPercent: Math.max(0, pct) });
-  }
-  return tiers.length === 0 ? DEFAULT_DISCOUNT_TIERS : tiers.sort((a, b) => a.minPieces - b.minPieces);
-}
-
-function resolveDiscountTierMinPieces(requiredPieces: number, tiers: DiscountTier[], percent: number): number | null {
-  let best: DiscountTier | null = null;
-  for (const tier of tiers) {
-    if (requiredPieces >= tier.minPieces) best = tier;
-  }
-  if (!best || best.discountPercent !== percent) return null;
-  return best.minPieces;
-}
 
 type ModelMetadata = {
   estimatedMaterialGrams: number | null;
@@ -112,7 +81,6 @@ export default function CalculationsPage() {
   const [modelMeta, setModelMeta] = useState<ModelMetadata | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const [discountTiers, setDiscountTiers] = useState<DiscountTier[]>(DEFAULT_DISCOUNT_TIERS);
 
   const loadLookups = useCallback(async () => {
     setLookups(await apiJson<Lookups>("/api/lookups"));
@@ -122,26 +90,15 @@ export default function CalculationsPage() {
     setList(await apiJson<CalcRow[]>("/api/calculations"));
   }, []);
 
-  const loadDiscountTiers = useCallback(async () => {
-    try {
-      const rows = await apiJson<AppSettingRow[]>("/api/settings");
-      const raw = rows.find((r) => r.key === "Calculation.QuantityDiscountTiers")?.value;
-      setDiscountTiers(parseDiscountTiers(raw));
-    } catch {
-      setDiscountTiers(DEFAULT_DISCOUNT_TIERS);
-    }
-  }, []);
-
   const refresh = useCallback(async () => {
     setMsg(null);
     try {
       await loadLookups();
       await loadList();
-      await loadDiscountTiers();
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Chyba");
     }
-  }, [loadDiscountTiers, loadList, loadLookups]);
+  }, [loadList, loadLookups]);
 
   useEffect(() => {
     void refresh();
@@ -378,97 +335,21 @@ export default function CalculationsPage() {
     }
   }
 
-  if (!lookups) return <p className="text-zinc-500">Načítám…</p>;
+  if (!lookups) return <p className="text-muted">Načítám…</p>;
 
-  return (
-    <div className="space-y-4">
-      <PageHeader title="Kalkulace" description="Kalkulace může zůstat sama. Nabídka z ní vznikne jen tlačítkem Nabídnout.">
-        <button type="button" onClick={openNewForm} className={btnPrimary}>
-          + Nová kalkulace
-        </button>
-      </PageHeader>
-
-      {msg && !formOpen && <StatusBanner message={msg} />}
-
-      <div className={tableWrap}>
-        <table className="w-full text-left text-sm">
-          <thead className={tableHead}>
-            <tr>
-              <th className="px-3 py-2">Název</th>
-              <th className="px-3 py-2">Celkem</th>
-              <th className="px-3 py-2" />
-            </tr>
-          </thead>
-          <tbody className={tableBody}>
-            {list.length === 0 && (
-              <tr>
-                <td colSpan={3} className="px-3 py-8 text-center text-zinc-500">
-                  Zatím žádné kalkulace.{" "}
-                  <button
-                    type="button"
-                    className="text-amber-600 hover:underline dark:text-amber-400"
-                    onClick={openNewForm}
-                  >
-                    Vytvořit první
-                  </button>
-                </td>
-              </tr>
-            )}
-            {list.map((c) => (
-              <tr key={c.id} className="hover:bg-[var(--row-hover)]">
-                <td className="px-3 py-2 font-medium text-zinc-800 dark:text-zinc-200">{c.title}</td>
-                <td className="px-3 py-2 text-zinc-600 dark:text-zinc-400">{c.totalWithMargin} Kč</td>
-                <td className="space-x-2 px-3 py-2 whitespace-nowrap">
-                  <button
-                    type="button"
-                    className={linkAction}
-                    onClick={() => void loadOne(c.id)}
-                  >
-                    Upravit
-                  </button>
-                  <a
-                    href={downloadUrl(`/api/calculations/${c.id}/pdf`)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className={linkMuted}
-                  >
-                    PDF
-                  </a>
-                  <button
-                    type="button"
-                    className={linkDanger}
-                    onClick={() => void del(c.id)}
-                  >
-                    Smazat
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <Modal
-        open={formOpen}
-        onClose={closeForm}
-        title={form.id ? `Upravit kalkulaci #${form.id}` : "Nová kalkulace"}
-        footer={
-          <>
-            <button type="button" onClick={closeForm} className={btnSecondary}>Zrušit</button>
-            {form.id && !form.customerSuppliedMaterial && form.filamentTypeId && (
-              <button type="button" onClick={() => void issueStockFromCalc()} className="rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-600">
-                Vydat ze skladu
-              </button>
-            )}
-            <button type="button" onClick={() => void offerQuote()} className={btnSecondary}>Nabídnout</button>
-            <button type="button" onClick={() => void save()} className={btnPrimary}>Uložit</button>
-          </>
-        }
-      >
-            {msg && formOpen && <StatusBanner message={msg} />}
+  if (formOpen) {
+    return (
+    <EditorFrame
+      title={form.id ? `Kalkulace ${form.title || "#" + form.id}` : "Nová kalkulace"}
+      onBack={closeForm}
+      onSave={() => void save()}
+    >
+            {msg && <StatusBanner message={msg} />}
             <DocumentChain kind="calculation" id={form.id} />
 
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
+            <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
               <label className={labelClass}>
                 Zákazník
                 <select
@@ -481,7 +362,7 @@ export default function CalculationsPage() {
                     }))
                   }
                 >
-                  <option value="">—</option>
+                  <option value="">Nevybráno</option>
                   {lookups.customers.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
@@ -501,7 +382,7 @@ export default function CalculationsPage() {
                     }))
                   }
                 >
-                  <option value="">—</option>
+                  <option value="">Nevybráno</option>
                   {lookups.filamentTypes.map((x) => (
                     <option key={x.id} value={x.id}>
                       {x.name}
@@ -521,7 +402,7 @@ export default function CalculationsPage() {
                     }))
                   }
                 >
-                  <option value="">—</option>
+                  <option value="">Nevybráno</option>
                   {lookups.printers.map((x) => (
                     <option key={x.id} value={x.id}>
                       {x.name}
@@ -541,7 +422,7 @@ export default function CalculationsPage() {
                     }))
                   }
                 >
-                  <option value="">—</option>
+                  <option value="">Nevybráno</option>
                   {lookups.printModels.map((x) => (
                     <option key={x.id} value={x.id}>
                       {x.name}
@@ -568,12 +449,14 @@ export default function CalculationsPage() {
               </div>
             )}
 
-            <input
-              placeholder="Název kalkulace"
-              className={fieldClass}
-              value={form.title}
-              onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-            />
+            <label className={`${labelClass} mt-3 block`}>
+              Název
+              <input
+                className={fieldClass}
+                value={form.title}
+                onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+              />
+            </label>
 
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
               <label className="text-[13px] text-muted">
@@ -659,7 +542,7 @@ export default function CalculationsPage() {
 
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
               <label className="text-[13px] text-muted">
-                Slicing fee (Kč)
+                Příprava dat (Kč)
                 <input
                   type="number"
                   className={fieldClass}
@@ -687,7 +570,7 @@ export default function CalculationsPage() {
                 />
               </label>
               <label className="text-[13px] text-muted">
-                Post-proc. (h)
+                Dokončení (h)
                 <input
                   type="number"
                   step="0.01"
@@ -702,7 +585,7 @@ export default function CalculationsPage() {
                 />
               </label>
               <label className="text-[13px] text-muted">
-                Post-proc. Kč/h
+                Dokončení Kč/h
                 <input
                   type="number"
                   className={fieldClass}
@@ -778,40 +661,95 @@ export default function CalculationsPage() {
             )}
             </details>
 
-            {preview && (
-              <div className="mt-4 rounded-lg border border-line bg-wash p-3 text-sm text-ink">
-                <div>Celkem: {preview.totalWithMargin} Kč</div>
-                <div>za ks: {preview.unitPriceForRequestedPiece} Kč</div>
-                <div className="mt-2 text-xs text-muted">
-                  Tisků: {preview.printRuns} · Materiál {preview.materialCost}
-                  {preview.wasteCoefficientPercent > 0 ? ` (vč. ${preview.wasteCoefficientPercent}% waste)` : ""}
-                  {" · "}Tisk {preview.printCost} · Energie {preview.energyCost} · Model{" "}
-                  {preview.modelDesignCost} · Start {preview.startFeeCost} · Slicing{" "}
-                  {preview.slicingFeeCost} · Post-proc. {preview.postProcessingCost}
-                  {preview.quantityDiscountAmount > 0
-                    ? (() => {
-                        const from = resolveDiscountTierMinPieces(
-                          form.requiredPieces,
-                          discountTiers,
-                          preview.quantityDiscountPercent
-                        );
-                        const band =
-                          from != null
-                            ? `od ${from} ks: ${preview.quantityDiscountPercent}%`
-                            : `${preview.quantityDiscountPercent}%`;
-                        return ` · Množstevní sleva -${preview.quantityDiscountAmount} (${band})`;
-                      })()
-                    : ""}
-                </div>
-                {preview.quantityDiscountAmount > 0 && (
-                  <p className="mt-2 text-[13px] text-muted">
-                    Automatická sleva ze subtotalu podle pásem v Nastavení.
-                  </p>
+            </div>
+
+            <aside className="space-y-3 lg:sticky lg:top-4">
+              <div className="rounded-lg border border-line bg-wash p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-widest text-muted">Celkem</p>
+                <p className="mt-1 text-3xl font-semibold tabular-nums text-ink">
+                  {preview ? `${preview.totalWithMargin} Kč` : "…"}
+                </p>
+                {preview && (
+                  <>
+                    <p className="mt-1 text-sm text-muted">{preview.unitPriceForRequestedPiece} Kč / ks</p>
+                    <p className="mt-3 text-xs leading-relaxed text-muted">
+                      Tisků {preview.printRuns} · Materiál {preview.materialCost}
+                      {preview.wasteCoefficientPercent > 0 ? ` (vč. ${preview.wasteCoefficientPercent} % zmetků)` : ""}
+                      {" · "}stroj {preview.printCost} · energie {preview.energyCost} · model {preview.modelDesignCost}
+                      {" · "}spuštění {preview.startFeeCost} · příprava {preview.slicingFeeCost} · dokončení {preview.postProcessingCost}
+                      {preview.quantityDiscountAmount > 0
+                        ? ` · sleva −${preview.quantityDiscountAmount} (${preview.quantityDiscountPercent} %)`
+                        : ""}
+                    </p>
+                  </>
                 )}
               </div>
-            )}
+              <div className="flex flex-col items-start gap-2">
+                <button type="button" onClick={() => void offerQuote()} className={linkAction}>
+                  Nabídnout
+                </button>
+                {form.id && !form.customerSuppliedMaterial && form.filamentTypeId && (
+                  <button type="button" onClick={() => void issueStockFromCalc()} className={linkDanger}>
+                    Vydat ze skladu
+                  </button>
+                )}
+              </div>
+            </aside>
+            </div>
+    </EditorFrame>
+    );
+  }
 
-      </Modal>
+  return (
+    <div className="space-y-4">
+      <PageHeader title="Kalkulace" description="Kalkulace může zůstat sama. Nabídka z ní vznikne jen tlačítkem Nabídnout.">
+        <button type="button" onClick={openNewForm} className={btnPrimary}>
+          + Nová kalkulace
+        </button>
+      </PageHeader>
+
+      {msg && <StatusBanner message={msg} />}
+
+      <div className={tableWrap}>
+        <table className="w-full text-left text-sm">
+          <thead className={tableHead}>
+            <tr>
+              <th className="px-3 py-2">Název</th>
+              <th className="px-3 py-2">Celkem</th>
+              <th className="px-3 py-2" />
+            </tr>
+          </thead>
+          <tbody className={tableBody}>
+            {list.length === 0 && (
+              <tr>
+                <td colSpan={3} className="px-3 py-8 text-center text-muted">
+                  Zatím žádné kalkulace.{" "}
+                  <button type="button" className={linkAction} onClick={openNewForm}>
+                    Vytvořit první
+                  </button>
+                </td>
+              </tr>
+            )}
+            {list.map((c) => (
+              <tr key={c.id} className="hover:bg-[var(--row-hover)]">
+                <td className="px-3 py-2 font-medium text-ink">{c.title}</td>
+                <td className="px-3 py-2 text-muted">{c.totalWithMargin} Kč</td>
+                <td className="space-x-2 px-3 py-2 whitespace-nowrap">
+                  <button type="button" className={linkAction} onClick={() => void loadOne(c.id)}>
+                    Upravit
+                  </button>
+                  <a href={downloadUrl(`/api/calculations/${c.id}/pdf`)} target="_blank" rel="noreferrer" className={linkMuted}>
+                    PDF
+                  </a>
+                  <button type="button" className={linkDanger} onClick={() => void del(c.id)}>
+                    Smazat
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
