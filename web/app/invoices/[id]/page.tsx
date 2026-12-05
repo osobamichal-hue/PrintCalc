@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CustomerSelect } from "@/components/CustomerSelect";
 import { DocumentChain } from "@/components/DocumentChain";
+import { DocumentSheet, formatDate, kc } from "@/components/DocumentSheet";
 import { LineTable } from "@/components/LineTable";
-import { apiJson, apiVoid } from "@/lib/api";
-import { INVOICE_STATUS } from "@/lib/status";
+import { apiJson, apiUrl, apiVoid } from "@/lib/api";
+import { documentHeading } from "@/lib/documents";
+import { INVOICE_STATUS, isFinishedDocument } from "@/lib/status";
 import { btnPrimary, btnSecondary, inputClass, labelClass } from "@/lib/ui";
 import type { Lookups } from "@/lib/types";
 
@@ -46,6 +48,8 @@ export default function InvoiceDetailPage() {
   const [data, setData] = useState<Detail | null>(null);
   const [customers, setCustomers] = useState<Lookups["customers"]>([]);
   const [msg, setMsg] = useState<string | null>(null);
+  const [editing, setEditing] = useState(true);
+  const decided = useRef(false);
 
   const load = useCallback(async () => {
     if (Number.isNaN(id)) return;
@@ -57,6 +61,11 @@ export default function InvoiceDetailPage() {
       ]);
       setData(detail);
       setCustomers(lookups.customers);
+      if (!decided.current) {
+        decided.current = true;
+        const view = new URLSearchParams(window.location.search).get("view") === "1";
+        setEditing(!(view || isFinishedDocument("invoice", detail.status)));
+      }
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Chyba");
     }
@@ -154,17 +163,31 @@ export default function InvoiceDetailPage() {
           <Link href="/invoices" className="text-sm text-accent hover:underline">
             ← Seznam
           </Link>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">Faktura {data.number}</h1>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">{documentHeading("invoice", data.number)}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <a href={apiUrl(`/api/invoices/${id}/pdf`)} target="_blank" rel="noreferrer" className={btnSecondary}>
+            PDF
+          </a>
           {data.status !== "Paid" && data.status !== "Cancelled" && (
             <button type="button" onClick={() => void markPaid()} className={btnSecondary}>
               Označit jako uhrazenou
             </button>
           )}
-          <button type="button" onClick={() => void save()} className={btnPrimary}>
-            Uložit
-          </button>
+          {editing ? (
+            <>
+              <button type="button" onClick={() => setEditing(false)} className={btnSecondary}>
+                Prohlédnout
+              </button>
+              <button type="button" onClick={() => void save()} className={btnPrimary}>
+                Uložit
+              </button>
+            </>
+          ) : (
+            <button type="button" onClick={() => setEditing(true)} className={btnPrimary}>
+              Upravit
+            </button>
+          )}
         </div>
       </div>
       <DocumentChain kind="invoice" id={data.id} />
@@ -173,6 +196,8 @@ export default function InvoiceDetailPage() {
           {msg}
         </div>
       )}
+      {editing ? (
+      <>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={labelClass}>
           Odběratel
@@ -238,6 +263,24 @@ export default function InvoiceDetailPage() {
         />
       </label>
       <LineTable lines={data.lines} onChange={updateLine} onRemove={removeLine} onAdd={addLine} showTax />
+      </>
+      ) : (
+        <DocumentSheet
+          status={data.status}
+          statusLabel={INVOICE_STATUS[data.status] ?? data.status}
+          facts={[
+            { label: "Odběratel", value: data.customerName },
+            { label: "Vystaveno", value: formatDate(data.issueDate) },
+            { label: "Splatnost", value: formatDate(data.dueDate) },
+            { label: "Platba", value: data.paymentMethod || "—" },
+            { label: "Uhrazeno", value: kc(data.paidAmount) },
+          ]}
+          notes={data.notes}
+          lines={data.lines}
+          showTax
+          total={kc(data.lines.reduce((sum, line) => sum + line.lineTotal, 0))}
+        />
+      )}
     </div>
   );
 }

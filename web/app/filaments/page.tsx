@@ -578,7 +578,7 @@ export default function FilamentsPage() {
                 <tr key={m.id}>
                   <td className="whitespace-nowrap px-3 py-2 text-zinc-500">{new Date(m.occurredAt).toLocaleString("cs-CZ")}</td>
                   <td className="px-3 py-2">{m.filamentTypeName}</td>
-                  <td className="px-3 py-2">{m.movementType}</td>
+                  <td className="px-3 py-2">{movementLabel(m.movementType)}</td>
                   <td className="px-3 py-2">{m.deltaKg}</td>
                   <td className="max-w-xs truncate px-3 py-2 text-zinc-500">{m.note ?? "—"}</td>
                 </tr>
@@ -717,4 +717,11 @@ export default function FilamentsPage() {
       </Modal>
     </div>
   );
+}
+
+function movementLabel(type: string) {
+  if (type === "Receipt") return "Příjem";
+  if (type === "Issue") return "Výdej";
+  if (type === "InventoryAdjustment") return "Inventura";
+  return type;
 }

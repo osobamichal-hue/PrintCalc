@@ -20,6 +20,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBanner } from "@/components/ui/StatusBanner";
 import Link from "next/link";
 import { apiJson, apiVoid } from "@/lib/api";
+import { documentHeading } from "@/lib/documents";
 import { btnPrimary, btnSecondary, linkAction, tableBody, tableHead, tableWrap } from "@/lib/ui";
 
 type Dashboard = {
@@ -218,7 +219,7 @@ export default function StatisticsPage() {
     { name: "Tisk (stroj)", value: cb.print },
     { name: "Energie", value: cb.energy },
     { name: "Modelování", value: cb.modelDesign },
-    { name: "Start fee", value: cb.startFee },
+    { name: "Spuštění", value: cb.startFee },
     { name: "Marže (zisk)", value: cb.margin },
   ].filter((x) => x.value > 0);
 
@@ -322,7 +323,7 @@ export default function StatisticsPage() {
               <tbody className={tableBody}>
                 {data.openInvoices.map((inv) => (
                   <tr key={inv.id} className="hover:bg-[var(--row-hover)]">
-                    <td className="px-3 py-2 font-mono text-zinc-500">{inv.number}</td>
+                    <td className="px-3 py-2 font-mono text-zinc-500">{documentHeading("invoice", inv.number)}</td>
                     <td className="px-3 py-2">{inv.customerName}</td>
                     <td className="px-3 py-2">{fmtKc(inv.totalAmount)}</td>
                     <td className="px-3 py-2 text-zinc-500">{STATUS_LABELS[inv.status] ?? inv.status}</td>

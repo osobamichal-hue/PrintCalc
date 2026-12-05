@@ -11,8 +11,9 @@ import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBanner } from "@/components/ui/StatusBanner";
 import { apiJson, apiVoid } from "@/lib/api";
+import { documentHeading } from "@/lib/documents";
 import { ORDER_STATUS } from "@/lib/status";
-import { btnPrimary, btnSecondary, labelClass, linkAction, linkDanger, tableBody, tableHead, tableWrap } from "@/lib/ui";
+import { btnPrimary, btnSecondary, labelClass, linkAction, linkDanger, linkMuted, tableBody, tableHead, tableWrap } from "@/lib/ui";
 import type { Lookups } from "@/lib/types";
 
 type OrderRow = {
@@ -148,7 +149,7 @@ export default function OrdersPage() {
             ) : (
               items.map((order) => (
                 <tr key={order.id} className="hover:bg-[var(--row-hover)]">
-                  <td className="px-3 py-2 font-mono text-zinc-500">{order.number}</td>
+                  <td className="px-3 py-2 font-mono text-zinc-500">{documentHeading("order", order.number)}</td>
                   <td className="px-3 py-2 text-zinc-800 dark:text-zinc-200">{order.title}</td>
                   <td className="px-3 py-2 text-zinc-500">{order.customerName}</td>
                   <td className="px-3 py-2">
@@ -156,7 +157,10 @@ export default function OrdersPage() {
                   </td>
                   <td className="px-3 py-2">{order.totalAmount} Kč</td>
                   <td className="space-x-2 whitespace-nowrap px-3 py-2">
-                    <Link href={`/orders/${order.id}`} className={linkAction}>
+                    <Link href={`/orders/${order.id}?view=1`} className={linkAction}>
+                      Prohlédnout
+                    </Link>
+                    <Link href={`/orders/${order.id}`} className={linkMuted}>
                       Upravit
                     </Link>
                     <button type="button" className={linkDanger} onClick={() => void del(order.id)}>
@@ -201,7 +205,7 @@ export default function OrdersPage() {
         error={msg && pickOpen ? msg : null}
         items={quotes.map((quote) => ({
           id: quote.id,
-          primary: quote.number,
+          primary: documentHeading("quote", quote.number),
           secondary: quote.title,
           amount: `${quote.totalAmount} Kč`,
         }))}

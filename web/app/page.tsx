@@ -6,12 +6,14 @@ import { ApiStatus } from "@/components/ApiStatus";
 import { StockAlertsPanel } from "@/components/StockAlertsPanel";
 import { StatusChip } from "@/components/StatusChip";
 import { apiJson } from "@/lib/api";
+import { documentHeading } from "@/lib/documents";
 import { INVOICE_STATUS, ORDER_STATUS, QUOTE_STATUS } from "@/lib/status";
 import { btnPrimary, linkAction } from "@/lib/ui";
 
 type QuoteRow = { id: number; number: string; title: string; status: string; totalAmount: number };
 type OrderRow = { id: number; number: string; title: string; status: string; totalAmount: number };
 type InvoiceRow = { id: number; number: string; status: string; totalAmount: number; customerName: string };
+type CalcRow = { id: number; title: string; totalWithMargin: number; createdAt: string };
 
 const openQuote = new Set(["Draft", "Sent"]);
 const openOrder = new Set(["Draft", "Confirmed", "InProduction"]);
@@ -21,18 +23,21 @@ export default function Home() {
   const [quotes, setQuotes] = useState<QuoteRow[]>([]);
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [invoices, setInvoices] = useState<InvoiceRow[]>([]);
+  const [calculations, setCalculations] = useState<CalcRow[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const [q, o, i] = await Promise.all([
+      const [q, o, i, c] = await Promise.all([
         apiJson<QuoteRow[]>("/api/quotes"),
         apiJson<OrderRow[]>("/api/orders"),
         apiJson<InvoiceRow[]>("/api/invoices"),
+        apiJson<CalcRow[]>("/api/calculations"),
       ]);
       setQuotes(q);
       setOrders(o);
       setInvoices(i);
+      setCalculations(c);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Chyba");
@@ -80,7 +85,7 @@ export default function Home() {
           rows={openQuotes.map((row) => ({
             key: row.id,
             href: `/quotes/${row.id}`,
-            title: row.number,
+            title: documentHeading("quote", row.number),
             detail: row.title,
             amount: row.totalAmount,
             status: row.status,
@@ -94,7 +99,7 @@ export default function Home() {
           rows={openOrders.map((row) => ({
             key: row.id,
             href: `/orders/${row.id}`,
-            title: row.number,
+            title: documentHeading("order", row.number),
             detail: row.title,
             amount: row.totalAmount,
             status: row.status,
@@ -108,12 +113,81 @@ export default function Home() {
           rows={openInvoices.map((row) => ({
             key: row.id,
             href: `/invoices/${row.id}`,
-            title: row.number,
+            title: documentHeading("invoice", row.number),
             detail: row.customerName,
             amount: row.totalAmount,
             status: row.status,
             statusLabel: INVOICE_STATUS[row.status] ?? row.status,
           }))}
+        />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <WorkList
+          title="Hotové nabídky"
+          href="/quotes"
+          empty="Zatím žádná odeslaná ani uzavřená nabídka."
+          rows={quotes
+            .filter((row) => row.status === "Sent" || row.status === "Accepted" || row.status === "Rejected")
+            .slice(0, 5)
+            .map((row) => ({
+              key: row.id,
+              href: `/quotes/${row.id}?view=1`,
+              title: documentHeading("quote", row.number),
+              detail: row.title,
+              amount: row.totalAmount,
+              status: row.status,
+              statusLabel: QUOTE_STATUS[row.status] ?? row.status,
+            }))}
+        />
+        <WorkList
+          title="Hotové zakázky"
+          href="/orders"
+          empty="Zatím žádná dokončená zakázka."
+          rows={orders
+            .filter((row) => row.status === "Completed")
+            .slice(0, 5)
+            .map((row) => ({
+              key: row.id,
+              href: `/orders/${row.id}?view=1`,
+              title: documentHeading("order", row.number),
+              detail: row.title,
+              amount: row.totalAmount,
+              status: row.status,
+              statusLabel: ORDER_STATUS[row.status] ?? row.status,
+            }))}
+        />
+        <WorkList
+          title="Vystavené faktury"
+          href="/invoices"
+          empty="Zatím žádná vystavená faktura."
+          rows={invoices
+            .filter((row) => row.status === "Issued" || row.status === "Paid" || row.status === "Overdue")
+            .slice(0, 5)
+            .map((row) => ({
+              key: row.id,
+              href: `/invoices/${row.id}?view=1`,
+              title: documentHeading("invoice", row.number),
+              detail: row.customerName,
+              amount: row.totalAmount,
+              status: row.status,
+              statusLabel: INVOICE_STATUS[row.status] ?? row.status,
+            }))}
+        />
+        <WorkList
+          title="Kalkulace"
+          href="/calculations"
+          empty="Zatím žádná kalkulace."
+          rows={[...calculations]
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+            .slice(0, 5)
+            .map((row) => ({
+              key: row.id,
+              href: `/calculations?view=${row.id}`,
+              title: row.title,
+              detail: "",
+              amount: row.totalWithMargin,
+            }))}
         />
       </div>
 
@@ -144,7 +218,7 @@ function WorkList({
   title: string;
   href: string;
   empty: string;
-  rows: { key: number; href: string; title: string; detail: string; amount: number; status: string; statusLabel: string }[];
+  rows: { key: number; href: string; title: string; detail: string; amount: number; status?: string; statusLabel?: string }[];
 }) {
   return (
     <section className="rounded-xl border border-line p-4">
@@ -163,10 +237,10 @@ function WorkList({
               <Link href={row.href} className="flex items-start justify-between gap-2 rounded-lg px-1 py-1 transition-colors duration-150 hover:bg-[var(--row-hover)]">
                 <span>
                   <span className="block font-mono text-sm text-ink">{row.title}</span>
-                  <span className="block text-xs text-muted">{row.detail}</span>
+                  {row.detail && <span className="block text-xs text-muted">{row.detail}</span>}
                 </span>
                 <span className="text-right">
-                  <StatusChip status={row.status} label={row.statusLabel} />
+                  {row.status && row.statusLabel && <StatusChip status={row.status} label={row.statusLabel} />}
                   <span className="mt-1 block text-xs text-muted">{row.amount} Kč</span>
                 </span>
               </Link>

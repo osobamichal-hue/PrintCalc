@@ -181,4 +181,5 @@ public record CreateInvoiceRequest(
     int DueDays,
     string? PaymentMethod,
     string? InvoiceNumberPrefix,
-    IReadOnlyList<InvoiceLineInput>? Lines);
+    IReadOnlyList<InvoiceLineInput>? Lines,
+    int? NextNumber = null);

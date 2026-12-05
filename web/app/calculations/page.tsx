@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DocumentChain } from "@/components/DocumentChain";
+import { DocumentSheet, kc } from "@/components/DocumentSheet";
 import { EditorFrame } from "@/components/ui/EditorFrame";
 import { ModelPreview3D } from "@/components/ModelPreview3D";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -80,6 +81,8 @@ export default function CalculationsPage() {
   const [preview, setPreview] = useState<PriceQuote | null>(null);
   const [modelMeta, setModelMeta] = useState<ModelMetadata | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  const [viewing, setViewing] = useState(false);
+  const [savedTotal, setSavedTotal] = useState<number | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
 
   const loadLookups = useCallback(async () => {
@@ -127,10 +130,14 @@ export default function CalculationsPage() {
     setForm(emptyForm());
     setPreview(null);
     setMsg(null);
+    setSavedTotal(null);
+    setViewing(false);
     setFormOpen(true);
   }
 
   function closeForm() {
+    setViewing(false);
+    setSavedTotal(null);
     setFormOpen(false);
     setPreview(null);
   }
@@ -265,6 +272,7 @@ export default function CalculationsPage() {
         title: String(c.title),
         quotePrintDescriptionOverride: String(c.quotePrintDescriptionOverride ?? ""),
       });
+      setSavedTotal(Number(c.totalWithMargin) || 0);
       setPreview(null);
       setFormOpen(true);
     } catch (e) {
@@ -314,7 +322,9 @@ export default function CalculationsPage() {
       openNewForm();
       return;
     }
-    const open = params.get("open");
+    const view = params.get("view");
+    const open = view || params.get("open");
+    if (view) setViewing(true);
     if (!open) return;
     const id = parseInt(open, 10);
     if (!Number.isFinite(id)) return;
@@ -336,6 +346,65 @@ export default function CalculationsPage() {
   }
 
   if (!lookups) return <p className="text-muted">Načítám…</p>;
+
+  if (formOpen && viewing) {
+    const customer = lookups.customers.find((row) => row.id === form.customerId)?.name ?? "—";
+    const filament = lookups.filamentTypes.find((row) => row.id === form.filamentTypeId)?.name ?? "—";
+    const printer = lookups.printers.find((row) => row.id === form.printerId)?.name ?? "—";
+    const model = lookups.printModels.find((row) => row.id === form.printModelId)?.name ?? "—";
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <button type="button" onClick={closeForm} className="text-sm text-accent hover:underline">
+              ← Zpět na seznam
+            </button>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">{form.title || "Kalkulace"}</h1>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {form.id && (
+              <a href={downloadUrl(`/api/calculations/${form.id}/pdf`)} target="_blank" rel="noreferrer" className="rounded-lg border border-line bg-paper px-3 py-1.5 text-sm text-ink hover:bg-wash">
+                PDF
+              </a>
+            )}
+            <button type="button" onClick={() => setViewing(false)} className={btnPrimary}>
+              Upravit
+            </button>
+          </div>
+        </div>
+        {msg && <StatusBanner message={msg} />}
+        <DocumentChain kind="calculation" id={form.id} />
+        <DocumentSheet
+          facts={[
+            { label: "Zákazník", value: customer },
+            { label: "Materiál", value: filament },
+            { label: "Tiskárna", value: printer },
+            { label: "Model", value: model },
+            { label: "Hmotnost", value: `${form.materialGrams} g` },
+            { label: "Čas tisku", value: `${form.printHours} h` },
+            { label: "Kusů na podložce", value: String(form.piecesPerBuild) },
+            { label: "Požadováno", value: `${form.requiredPieces} ks` },
+          ]}
+          extra={
+            preview && preview.totalWithMargin > 0 && (
+              <p className="text-sm text-muted">
+                Tisků {preview.printRuns} · materiál {kc(preview.materialCost)} · stroj {kc(preview.printCost)} · energie {kc(preview.energyCost)} · model {kc(preview.modelDesignCost)} · spuštění {kc(preview.startFeeCost)} · příprava {kc(preview.slicingFeeCost)} · dokončení {kc(preview.postProcessingCost)}
+                {preview.quantityDiscountAmount > 0 ? ` · sleva −${kc(preview.quantityDiscountAmount)}` : ""}
+                {" · "}
+                {kc(preview.unitPriceForRequestedPiece)} / ks
+              </p>
+            )
+          }
+          total={preview && preview.totalWithMargin > 0 ? kc(preview.totalWithMargin) : savedTotal != null ? kc(savedTotal) : "…"}
+        />
+        <div className="flex flex-col items-start gap-2">
+          <button type="button" onClick={() => void offerQuote()} className={linkAction}>
+            Nabídnout
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (formOpen) {
     return (
@@ -735,7 +804,10 @@ export default function CalculationsPage() {
                 <td className="px-3 py-2 font-medium text-ink">{c.title}</td>
                 <td className="px-3 py-2 text-muted">{c.totalWithMargin} Kč</td>
                 <td className="space-x-2 px-3 py-2 whitespace-nowrap">
-                  <button type="button" className={linkAction} onClick={() => void loadOne(c.id)}>
+                  <button type="button" className={linkAction} onClick={() => { setViewing(true); void loadOne(c.id); }}>
+                    Prohlédnout
+                  </button>
+                  <button type="button" className={linkMuted} onClick={() => { setViewing(false); void loadOne(c.id); }}>
                     Upravit
                   </button>
                   <a href={downloadUrl(`/api/calculations/${c.id}/pdf`)} target="_blank" rel="noreferrer" className={linkMuted}>

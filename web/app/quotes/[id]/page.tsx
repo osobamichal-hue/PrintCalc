@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CustomerSelect } from "@/components/CustomerSelect";
 import { DocumentChain } from "@/components/DocumentChain";
+import { DocumentSheet, formatDate, kc } from "@/components/DocumentSheet";
 import { LineTable } from "@/components/LineTable";
-import { apiJson, apiVoid } from "@/lib/api";
-import { QUOTE_STATUS } from "@/lib/status";
+import { apiJson, apiUrl, apiVoid } from "@/lib/api";
+import { documentHeading } from "@/lib/documents";
+import { QUOTE_STATUS, isFinishedDocument } from "@/lib/status";
 import { btnPrimary, btnSecondary, inputClass, labelClass } from "@/lib/ui";
 import type { Lookups } from "@/lib/types";
 
@@ -42,6 +44,8 @@ export default function QuoteDetailPage() {
   const [data, setData] = useState<Detail | null>(null);
   const [customers, setCustomers] = useState<Lookups["customers"]>([]);
   const [msg, setMsg] = useState<string | null>(null);
+  const [editing, setEditing] = useState(true);
+  const decided = useRef(false);
 
   const load = useCallback(async () => {
     if (Number.isNaN(id)) return;
@@ -53,6 +57,11 @@ export default function QuoteDetailPage() {
       ]);
       setData(detail);
       setCustomers(lookups.customers);
+      if (!decided.current) {
+        decided.current = true;
+        const view = new URLSearchParams(window.location.search).get("view") === "1";
+        setEditing(!(view || isFinishedDocument("quote", detail.status)));
+      }
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Chyba");
     }
@@ -142,16 +151,30 @@ export default function QuoteDetailPage() {
             ← Seznam
           </Link>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">
-            Nabídka {data.number}
+            {documentHeading("quote", data.number)}
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <a href={apiUrl(`/api/quotes/${id}/pdf`)} target="_blank" rel="noreferrer" className={btnSecondary}>
+            PDF
+          </a>
           <button type="button" onClick={() => void createOrder()} className={btnSecondary}>
             Vytvořit zakázku
           </button>
-          <button type="button" onClick={() => void save()} className={btnPrimary}>
-            Uložit
-          </button>
+          {editing ? (
+            <>
+              <button type="button" onClick={() => setEditing(false)} className={btnSecondary}>
+                Prohlédnout
+              </button>
+              <button type="button" onClick={() => void save()} className={btnPrimary}>
+                Uložit
+              </button>
+            </>
+          ) : (
+            <button type="button" onClick={() => setEditing(true)} className={btnPrimary}>
+              Upravit
+            </button>
+          )}
         </div>
       </div>
       <DocumentChain kind="quote" id={data.id} />
@@ -160,6 +183,8 @@ export default function QuoteDetailPage() {
           {msg}
         </div>
       )}
+      {editing ? (
+      <>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={labelClass}>
           Zákazník
@@ -209,6 +234,21 @@ export default function QuoteDetailPage() {
         />
       </label>
       <LineTable lines={data.lines} onChange={updateLine} onRemove={removeLine} onAdd={addLine} />
+      </>
+      ) : (
+        <DocumentSheet
+          title={data.title}
+          status={data.status}
+          statusLabel={QUOTE_STATUS[data.status] ?? data.status}
+          facts={[
+            { label: "Zákazník", value: data.customerName },
+            { label: "Datum", value: formatDate(data.issueDate) },
+          ]}
+          notes={data.notes}
+          lines={data.lines}
+          total={kc(data.lines.reduce((sum, line) => sum + line.lineTotal, 0))}
+        />
+      )}
     </div>
   );
 }

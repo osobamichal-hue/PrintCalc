@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CustomerSelect } from "@/components/CustomerSelect";
 import { DocumentChain } from "@/components/DocumentChain";
+import { DocumentSheet, kc } from "@/components/DocumentSheet";
 import { LineTable } from "@/components/LineTable";
 import { apiJson, apiVoid } from "@/lib/api";
-import { ORDER_STATUS } from "@/lib/status";
+import { documentHeading } from "@/lib/documents";
+import { ORDER_STATUS, isFinishedDocument } from "@/lib/status";
 import { btnPrimary, btnSecondary, inputClass, labelClass } from "@/lib/ui";
 import type { Lookups } from "@/lib/types";
 
@@ -46,6 +48,8 @@ export default function OrderDetailPage() {
   const [data, setData] = useState<Detail | null>(null);
   const [customers, setCustomers] = useState<Lookups["customers"]>([]);
   const [msg, setMsg] = useState<string | null>(null);
+  const [editing, setEditing] = useState(true);
+  const decided = useRef(false);
 
   const load = useCallback(async () => {
     if (Number.isNaN(id)) return;
@@ -57,6 +61,11 @@ export default function OrderDetailPage() {
       ]);
       setData(detail);
       setCustomers(lookups.customers);
+      if (!decided.current) {
+        decided.current = true;
+        const view = new URLSearchParams(window.location.search).get("view") === "1";
+        setEditing(!(view || isFinishedDocument("order", detail.status)));
+      }
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Chyba");
     }
@@ -149,15 +158,26 @@ export default function OrderDetailPage() {
           <Link href="/orders" className="text-sm text-accent hover:underline">
             ← Seznam
           </Link>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">Zakázka {data.number}</h1>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">{documentHeading("order", data.number)}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => void createInvoice()} className={btnSecondary}>
             Vytvořit fakturu
           </button>
-          <button type="button" onClick={() => void save()} className={btnPrimary}>
-            Uložit
-          </button>
+          {editing ? (
+            <>
+              <button type="button" onClick={() => setEditing(false)} className={btnSecondary}>
+                Prohlédnout
+              </button>
+              <button type="button" onClick={() => void save()} className={btnPrimary}>
+                Uložit
+              </button>
+            </>
+          ) : (
+            <button type="button" onClick={() => setEditing(true)} className={btnPrimary}>
+              Upravit
+            </button>
+          )}
         </div>
       </div>
       <DocumentChain kind="order" id={data.id} />
@@ -166,6 +186,8 @@ export default function OrderDetailPage() {
           {msg}
         </div>
       )}
+      {editing ? (
+      <>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={labelClass}>
           Zákazník
@@ -206,6 +228,17 @@ export default function OrderDetailPage() {
         </label>
       </div>
       <LineTable lines={data.lines} onChange={updateLine} onRemove={removeLine} onAdd={addLine} />
+      </>
+      ) : (
+        <DocumentSheet
+          title={data.title}
+          status={data.status}
+          statusLabel={ORDER_STATUS[data.status] ?? data.status}
+          facts={[{ label: "Zákazník", value: data.customerName }]}
+          lines={data.lines}
+          total={kc(data.lines.reduce((sum, line) => sum + line.lineTotal, 0))}
+        />
+      )}
     </div>
   );
 }

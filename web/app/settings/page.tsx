@@ -48,7 +48,32 @@ const STRUCTURED: { key: string; label: string; type?: "password" | "text" }[] =
   { key: "PurchaseInvoice.MatchSuggestThreshold", label: "Návrh párování od %" },
 ];
 
-const STRUCTURED_KEYS = new Set([...STRUCTURED.map((field) => field.key), "Calculation.QuantityDiscountTiers"]);
+const INVOICE_NUMBER_KEYS = [
+  "Finance.InvoiceNumberPrefix",
+  "Finance.InvoiceNumberSeriesList",
+  "Finance.InvoiceNumberUseSeparator",
+  "Finance.InvoiceNumberCounterDigits",
+];
+
+const STRUCTURED_KEYS = new Set(
+  STRUCTURED.map((field) => field.key).concat("Calculation.QuantityDiscountTiers", ...INVOICE_NUMBER_KEYS)
+);
+
+function seriesKey(prefix: string) {
+  const clean = prefix.replace(/[^0-9A-Za-z]/g, "_").toUpperCase() || "INV";
+  return `Finance.InvoiceSeriesNext.${clean}`;
+}
+
+function parseSeries(list: string, fallback: string) {
+  const options = list
+    .split(/[,;\n\r]/)
+    .map((item) => item.trim().toUpperCase())
+    .filter(Boolean);
+  const unique = options.filter((item, index) => options.indexOf(item) === index);
+  const prefix = fallback.trim().toUpperCase() || "INV";
+  if (!unique.includes(prefix)) unique.unshift(prefix);
+  return unique.length ? unique : ["INV"];
+}
 
 function parseTiers(raw: string | undefined): Tier[] {
   if (!raw?.trim()) return [{ minPieces: "1", discountPercent: "0" }];
@@ -167,7 +192,19 @@ export default function SettingsPage() {
     }
   }
 
-  const advanced = rows.filter((row) => !STRUCTURED_KEYS.has(row.key));
+  const advanced = rows.filter(
+    (row) => !STRUCTURED_KEYS.has(row.key) && !row.key.startsWith("Finance.InvoiceSeriesNext.")
+  );
+  const invoicePrefix = rows.find((row) => row.key === "Finance.InvoiceNumberPrefix")?.value ?? "INV";
+  const invoiceSeries = parseSeries(
+    rows.find((row) => row.key === "Finance.InvoiceNumberSeriesList")?.value ?? "",
+    invoicePrefix
+  );
+  const invoiceDigits = Math.min(
+    3,
+    Math.max(1, parseInt(rows.find((row) => row.key === "Finance.InvoiceNumberCounterDigits")?.value ?? "3", 10) || 3)
+  );
+  const invoiceSeparator = (rows.find((row) => row.key === "Finance.InvoiceNumberUseSeparator")?.value ?? "true") !== "false";
 
   function fields(keys: string[]) {
     return STRUCTURED.filter((field) => keys.includes(field.key)).map((field) => {
@@ -234,6 +271,64 @@ export default function SettingsPage() {
 
       <Section title="Doklady">
         <div className="grid gap-3 md:grid-cols-2">{fields(["Finance.CurrencyCode", "Finance.CurrencySymbol", "Finance.DefaultVatRatePercent", "Company.DocumentVisualStyle"])}</div>
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          <label className={labelClass}>
+            Výchozí řada
+            <input
+              className={inputClass}
+              value={invoicePrefix}
+              placeholder="např. FA"
+              onChange={(e) => setVal("Finance.InvoiceNumberPrefix", e.target.value.toUpperCase())}
+            />
+          </label>
+          <label className={labelClass}>
+            Další řady
+            <input
+              className={inputClass}
+              value={rows.find((row) => row.key === "Finance.InvoiceNumberSeriesList")?.value ?? ""}
+              placeholder="FA, 2026"
+              onChange={(e) => setVal("Finance.InvoiceNumberSeriesList", e.target.value.toUpperCase())}
+            />
+          </label>
+          <label className={labelClass}>
+            Počet číslic
+            <select
+              className={inputClass}
+              value={invoiceDigits}
+              onChange={(e) => setVal("Finance.InvoiceNumberCounterDigits", e.target.value)}
+            >
+              <option value={1}>1</option>
+              <option value={2}>2</option>
+              <option value={3}>3</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-2 self-end pb-2 text-sm text-ink">
+            <input
+              type="checkbox"
+              checked={invoiceSeparator}
+              onChange={(e) => setVal("Finance.InvoiceNumberUseSeparator", e.target.checked ? "true" : "false")}
+            />
+            Pomlčka mezi řadou a číslem
+          </label>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {invoiceSeries.map((series) => (
+            <label key={series} className={labelClass}>
+              Další číslo řady {series}
+              <input
+                type="number"
+                min={1}
+                className={inputClass}
+                value={rows.find((row) => row.key === seriesKey(series))?.value ?? ""}
+                placeholder="automaticky"
+                onChange={(e) => setVal(seriesKey(series), e.target.value)}
+              />
+            </label>
+          ))}
+        </div>
+        <p className="mt-3 text-xs text-muted">
+          Řada 2026, tři číslice a bez pomlčky dá číslo 2026001. Vyplněné další číslo dostane příští faktura v té řadě.
+        </p>
       </Section>
 
       <Section title="Import přijatých faktur">

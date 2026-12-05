@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Media;
 using PrintCalc.Core.Entities;
+using PrintCalc.Core.Helpers;
 
 namespace PrintCalc.App.Views;
 
@@ -58,13 +59,13 @@ public partial class QuotePreviewWindow : Window
     {
         InitializeComponent();
         StyleLabel = visualStyle;
-        HeaderText = $"Číslo cenové nabídky: {quote.Number} - {quote.Title}";
+        HeaderText = $"Číslo nabídky: {DocumentNumbers.Sequence(quote.Number)} - {quote.Title}";
         DateText = $"Datum vystavení: {quote.IssueDate:yyyy-MM-dd}";
         DueText = $"Datum splatnosti: {quote.IssueDate.AddDays(60):yyyy-MM-dd}";
         PaymentMethodText = $"Způsob úhrady: {paymentMethod}";
         IbanText = $"ÚČET - IBAN: {iban}";
         SwiftText = $"SWIFT (BIC): {swift}";
-        VariableSymbolText = $"Variabilní symbol: {quote.Number.Replace("/", "")}";
+        VariableSymbolText = $"Variabilní symbol: {DocumentNumbers.Sequence(quote.Number).Replace("/", "")}";
 
         SupplierName = supplierName;
         SupplierAddress = supplierAddress;

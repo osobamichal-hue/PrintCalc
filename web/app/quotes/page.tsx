@@ -11,6 +11,7 @@ import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBanner } from "@/components/ui/StatusBanner";
 import { apiJson, apiUrl, apiVoid } from "@/lib/api";
+import { documentHeading } from "@/lib/documents";
 import { QUOTE_STATUS } from "@/lib/status";
 import { btnPrimary, btnSecondary, inputClass, labelClass, linkAction, linkDanger, linkMuted, tableBody, tableHead, tableWrap } from "@/lib/ui";
 import type { Lookups } from "@/lib/types";
@@ -155,7 +156,7 @@ export default function QuotesPage() {
             ) : (
               items.map((quote) => (
                 <tr key={quote.id} className="hover:bg-[var(--row-hover)]">
-                  <td className="px-3 py-2 font-mono text-zinc-500">{quote.number}</td>
+                  <td className="px-3 py-2 font-mono text-zinc-500">{documentHeading("quote", quote.number)}</td>
                   <td className="px-3 py-2 text-zinc-800 dark:text-zinc-200">{quote.title}</td>
                   <td className="px-3 py-2 text-zinc-500">{quote.customerName}</td>
                   <td className="px-3 py-2">
@@ -163,7 +164,10 @@ export default function QuotesPage() {
                   </td>
                   <td className="px-3 py-2">{quote.totalAmount} Kč</td>
                   <td className="space-x-2 whitespace-nowrap px-3 py-2">
-                    <Link href={`/quotes/${quote.id}`} className={linkAction}>
+                    <Link href={`/quotes/${quote.id}?view=1`} className={linkAction}>
+                      Prohlédnout
+                    </Link>
+                    <Link href={`/quotes/${quote.id}`} className={linkMuted}>
                       Upravit
                     </Link>
                     <a href={apiUrl(`/api/quotes/${quote.id}/pdf`)} target="_blank" rel="noreferrer" className={linkMuted}>

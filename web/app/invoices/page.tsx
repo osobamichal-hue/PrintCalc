@@ -11,6 +11,7 @@ import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBanner } from "@/components/ui/StatusBanner";
 import { apiJson, apiUrl, apiVoid } from "@/lib/api";
+import { documentHeading } from "@/lib/documents";
 import { INVOICE_STATUS } from "@/lib/status";
 import { btnPrimary, btnSecondary, inputClass, labelClass, linkAction, linkDanger, linkMuted, tableBody, tableHead, tableWrap } from "@/lib/ui";
 import type { Lookups } from "@/lib/types";
@@ -27,6 +28,67 @@ type InvRow = {
 
 type SourceKind = "orders" | "quotes" | "calculations";
 
+type InvoiceNumbering = {
+  prefix: string;
+  series: string[];
+  useSeparator: boolean;
+  digits: number;
+  nextBySeries: Record<string, number>;
+};
+
+function parsedNextNumber(value: string) {
+  const parsed = parseInt(value, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+function formatInvoiceNumber(prefix: string, value: string, numbering: InvoiceNumbering | null) {
+  const parsed = parsedNextNumber(value);
+  if (!prefix || !numbering || parsed == null) return "";
+  const digits = Math.min(3, Math.max(1, numbering.digits || 3));
+  return `${prefix}${numbering.useSeparator ? "-" : ""}${String(parsed).padStart(digits, "0")}`;
+}
+
+function InvoiceSeriesFields({
+  numbering,
+  series,
+  nextNumber,
+  onSeries,
+  onNext,
+}: {
+  numbering: InvoiceNumbering | null;
+  series: string;
+  nextNumber: string;
+  onSeries: (value: string) => void;
+  onNext: (value: string) => void;
+}) {
+  const preview = formatInvoiceNumber(series, nextNumber, numbering);
+  return (
+    <>
+      <label className={labelClass}>
+        Řada
+        <select className={inputClass} value={series} onChange={(e) => onSeries(e.target.value)}>
+          {(numbering?.series ?? [series || "INV"]).map((item) => (
+            <option key={item} value={item}>
+              {item}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className={labelClass}>
+        Další číslo
+        <input
+          type="number"
+          min={1}
+          className={inputClass}
+          value={nextNumber}
+          onChange={(e) => onNext(e.target.value)}
+        />
+      </label>
+      {preview && <p className="self-end pb-2 text-xs text-muted">Příští faktura: {preview}</p>}
+    </>
+  );
+}
+
 export default function InvoicesPage() {
   const router = useRouter();
   const [items, setItems] = useState<InvRow[]>([]);
@@ -39,23 +101,31 @@ export default function InvoicesPage() {
   const [blankCustomer, setBlankCustomer] = useState<number | "">("");
   const [dueDays, setDueDays] = useState(14);
   const [payment, setPayment] = useState("Převodem");
+  const [numbering, setNumbering] = useState<InvoiceNumbering | null>(null);
+  const [series, setSeries] = useState("");
+  const [nextNumber, setNextNumber] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setMsg(null);
     try {
-      const [invoiceRows, orderRows, quoteRows, calcRows, lookups] = await Promise.all([
+      const [invoiceRows, orderRows, quoteRows, calcRows, lookups, numbers] = await Promise.all([
         apiJson<InvRow[]>("/api/invoices"),
         apiJson<{ id: number; number: string; title: string; totalAmount: number }[]>("/api/orders"),
         apiJson<{ id: number; number: string; title: string; totalAmount: number }[]>("/api/quotes"),
         apiJson<{ id: number; title: string; customerId: number | null; totalWithMargin: number }[]>("/api/calculations"),
         apiJson<Lookups>("/api/lookups"),
+        apiJson<InvoiceNumbering>("/api/invoice-numbering"),
       ]);
       setItems(invoiceRows);
       setOrders(orderRows);
       setQuotes(quoteRows);
       setCalcs(calcRows);
       setCustomers(lookups.customers);
+      setNumbering(numbers);
+      setSeries((current) =>
+        current && numbers.series.some((item) => item.toUpperCase() === current.toUpperCase()) ? current : numbers.prefix
+      );
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Chyba");
     }
@@ -64,6 +134,11 @@ export default function InvoicesPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!numbering || !series) return;
+    setNextNumber(String(numbering.nextBySeries[series] ?? ""));
+  }, [numbering, series]);
 
   async function createBlank() {
     setMsg(null);
@@ -78,7 +153,8 @@ export default function InvoicesPage() {
           customerId: blankCustomer,
           dueDays,
           paymentMethod: payment,
-          invoiceNumberPrefix: null,
+          invoiceNumberPrefix: series || null,
+          nextNumber: parsedNextNumber(nextNumber),
           lines: null,
         }),
       });
@@ -108,7 +184,8 @@ export default function InvoicesPage() {
           detailed,
           dueDays,
           paymentMethod: payment,
-          invoiceNumberPrefix: null,
+          invoiceNumberPrefix: series || null,
+          nextNumber: parsedNextNumber(nextNumber),
         }),
       });
       router.push(`/invoices/${res.id}`);
@@ -141,9 +218,9 @@ export default function InvoicesPage() {
 
   const sourceItems =
     source === "orders"
-      ? orders.map((row) => ({ id: row.id, primary: row.number, secondary: row.title, amount: `${row.totalAmount} Kč` }))
+      ? orders.map((row) => ({ id: row.id, primary: documentHeading("order", row.number), secondary: row.title, amount: `${row.totalAmount} Kč` }))
       : source === "quotes"
-        ? quotes.map((row) => ({ id: row.id, primary: row.number, secondary: row.title, amount: `${row.totalAmount} Kč` }))
+        ? quotes.map((row) => ({ id: row.id, primary: documentHeading("quote", row.number), secondary: row.title, amount: `${row.totalAmount} Kč` }))
         : calcs.map((row) => ({ id: row.id, primary: `#${row.id}`, secondary: row.title, amount: `${row.totalWithMargin} Kč` }));
 
   const sourceTitle =
@@ -190,7 +267,7 @@ export default function InvoicesPage() {
             ) : (
               items.map((invoice) => (
                 <tr key={invoice.id} className="hover:bg-[var(--row-hover)]">
-                  <td className="px-3 py-2 font-mono text-zinc-500">{invoice.number}</td>
+                  <td className="px-3 py-2 font-mono text-zinc-500">{documentHeading("invoice", invoice.number)}</td>
                   <td className="px-3 py-2 text-zinc-800 dark:text-zinc-200">{invoice.customerName}</td>
                   <td className="px-3 py-2">{invoice.totalAmount} Kč</td>
                   <td className="px-3 py-2">
@@ -206,7 +283,10 @@ export default function InvoicesPage() {
                         Uhrazena
                       </button>
                     )}
-                    <Link href={`/invoices/${invoice.id}`} className={linkAction}>
+                    <Link href={`/invoices/${invoice.id}?view=1`} className={linkAction}>
+                      Prohlédnout
+                    </Link>
+                    <Link href={`/invoices/${invoice.id}`} className={linkMuted}>
                       Upravit
                     </Link>
                     <a href={apiUrl(`/api/invoices/${invoice.id}/pdf`)} target="_blank" rel="noreferrer" className={linkMuted}>
@@ -260,6 +340,16 @@ export default function InvoicesPage() {
               <input className={inputClass} value={payment} onChange={(e) => setPayment(e.target.value)} />
             </label>
           </div>
+          <InvoiceSeriesFields
+            numbering={numbering}
+            series={series}
+            nextNumber={nextNumber}
+            onSeries={(value) => {
+              setSeries(value);
+              setNextNumber(String(numbering?.nextBySeries[value] ?? ""));
+            }}
+            onNext={setNextNumber}
+          />
         </div>
       </Modal>
 
@@ -278,6 +368,16 @@ export default function InvoicesPage() {
               Platba
               <input className={inputClass} value={payment} onChange={(e) => setPayment(e.target.value)} />
             </label>
+            <InvoiceSeriesFields
+              numbering={numbering}
+              series={series}
+              nextNumber={nextNumber}
+              onSeries={(value) => {
+                setSeries(value);
+                setNextNumber(String(numbering?.nextBySeries[value] ?? ""));
+              }}
+              onNext={setNextNumber}
+            />
           </div>
         }
         onClose={() => setSource(null)}

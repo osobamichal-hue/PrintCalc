@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiJson } from "@/lib/api";
+import { czechDocumentLabel } from "@/lib/documents";
 
 type Item = { id: number; label: string };
 
@@ -62,7 +63,7 @@ export function DocumentChain({
               href={group.href(item.id)}
               className="rounded-full bg-paper px-2 py-0.5 text-ink ring-1 ring-line hover:ring-accent"
             >
-              {item.label?.trim() || `#${item.id}`}
+              {czechDocumentLabel(item.label?.trim() || "") || `#${item.id}`}
             </Link>
           ))}
         </div>

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PrintCalc.Core.Entities;
+using PrintCalc.Core.Helpers;
 using PrintCalc.Core.Services;
 using PrintCalc.Infrastructure.Persistence;
 using PrintCalc.Infrastructure.Rendering;
@@ -62,15 +63,15 @@ public class QuotePdfService : IQuotePdfService
                     {
                         r.RelativeItem().Column(c =>
                         {
-                            c.Item().Text($"Číslo cenové nabídky: {full.Number}");
-                            c.Item().Text($"Datum vystaveni: {full.IssueDate:yyyy-MM-dd}");
+                            c.Item().Text($"Číslo nabídky: {DocumentNumbers.Sequence(full.Number)}");
+                            c.Item().Text($"Datum vystavení: {full.IssueDate:yyyy-MM-dd}");
                         });
                         r.RelativeItem().Column(c =>
                         {
                             c.Item().Text($"Způsob úhrady: {paymentMethod}");
                             c.Item().Text($"Účet - IBAN: {companyIban}");
                             c.Item().Text($"SWIFT (BIC): {companySwift}");
-                            c.Item().Text($"Variabilní symbol: {full.Number.Replace("/", "")}");
+                            c.Item().Text($"Variabilní symbol: {DocumentNumbers.Sequence(full.Number).Replace("/", "")}");
                         });
                     });
                 });

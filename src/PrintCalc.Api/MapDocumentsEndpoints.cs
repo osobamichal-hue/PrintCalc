@@ -336,6 +336,9 @@ public static class MapDocumentsEndpoints
             return Results.Ok(list.Select(InvoiceSummaryDto.FromEntity));
         });
 
+        app.MapGet("/api/invoice-numbering", async (IDocumentNumberService numbers, CancellationToken ct) =>
+            Results.Ok(await numbers.PreviewInvoiceNumberingAsync(ct)));
+
         app.MapGet("/api/invoices/{id:int}", async (int id, AppDbContext db, CancellationToken ct) =>
         {
             var inv = await db.Invoices.AsNoTracking()
@@ -357,8 +360,7 @@ public static class MapDocumentsEndpoints
                 return Results.BadRequest(new { error = "Zákazník neexistuje." });
 
             var vat = await AppSettingsQueries.GetDecimalAsync(db, "Finance.DefaultVatRatePercent", 21m, ct);
-            var prefix = string.IsNullOrWhiteSpace(body.InvoiceNumberPrefix) ? null : body.InvoiceNumberPrefix.Trim();
-            var num = await numbers.NextInvoiceNumberAsync(prefix, ct);
+            var num = await AllocateInvoiceNumberAsync(numbers, body.InvoiceNumberPrefix, body.NextNumber, ct);
             var dueDays = body.DueDays > 0 ? body.DueDays : 14;
             var inv = new Invoice
             {
@@ -400,8 +402,7 @@ public static class MapDocumentsEndpoints
 
             var items = group.OrderBy(q => q.IssueDate).ToList();
             var vat = await AppSettingsQueries.GetDecimalAsync(db, "Finance.DefaultVatRatePercent", 21m, ct);
-            var prefix = string.IsNullOrWhiteSpace(body.InvoiceNumberPrefix) ? null : body.InvoiceNumberPrefix.Trim();
-            var num = await numbers.NextInvoiceNumberAsync(prefix, ct);
+            var num = await AllocateInvoiceNumberAsync(numbers, body.InvoiceNumberPrefix, body.NextNumber, ct);
             var dueDays = body.DueDays > 0 ? body.DueDays : 14;
             var inv = new Invoice
             {
@@ -462,8 +463,7 @@ public static class MapDocumentsEndpoints
                 return Results.BadRequest(new { error = "Kalkulace musí mít zákazníka." });
 
             var vat = await AppSettingsQueries.GetDecimalAsync(db, "Finance.DefaultVatRatePercent", 21m, ct);
-            var prefix = string.IsNullOrWhiteSpace(body.InvoiceNumberPrefix) ? null : body.InvoiceNumberPrefix.Trim();
-            var num = await numbers.NextInvoiceNumberAsync(prefix, ct);
+            var num = await AllocateInvoiceNumberAsync(numbers, body.InvoiceNumberPrefix, body.NextNumber, ct);
             var dueDays = body.DueDays > 0 ? body.DueDays : 14;
             var inv = new Invoice
             {
@@ -506,10 +506,7 @@ public static class MapDocumentsEndpoints
 
             var items = group.OrderBy(o => o.CreatedAt).ToList();
             var vat = await AppSettingsQueries.GetDecimalAsync(db, "Finance.DefaultVatRatePercent", 21m, ct);
-            var invPrefix = string.IsNullOrWhiteSpace(body.InvoiceNumberPrefix)
-                ? null
-                : body.InvoiceNumberPrefix.Trim();
-            var num = await numbers.NextInvoiceNumberAsync(invPrefix, ct);
+            var num = await AllocateInvoiceNumberAsync(numbers, body.InvoiceNumberPrefix, body.NextNumber, ct);
             var dueDays = body.DueDays > 0 ? body.DueDays : 14;
             var inv = new Invoice
             {
@@ -670,6 +667,17 @@ public static class MapDocumentsEndpoints
         });
     }
 
+    private static Task<string> AllocateInvoiceNumberAsync(
+        IDocumentNumberService numbers,
+        string? prefix,
+        int? nextNumber,
+        CancellationToken ct)
+    {
+        var trimmed = string.IsNullOrWhiteSpace(prefix) ? null : prefix.Trim();
+        var next = nextNumber is > 0 ? nextNumber : null;
+        return numbers.NextInvoiceNumberAsync(trimmed, next, ct);
+    }
+
     private static async Task<IResult> PdfResultAsync(
         CancellationToken ct,
         Func<string, Task<(string path, string downloadName)>> save)
@@ -703,21 +711,24 @@ public record FromOrdersInvoiceRequest(
     bool Detailed,
     int DueDays,
     string? PaymentMethod,
-    string? InvoiceNumberPrefix);
+    string? InvoiceNumberPrefix,
+    int? NextNumber = null);
 
 public record FromQuotesInvoiceRequest(
     int[] QuoteIds,
     bool Detailed,
     int DueDays,
     string? PaymentMethod,
-    string? InvoiceNumberPrefix);
+    string? InvoiceNumberPrefix,
+    int? NextNumber = null);
 
 public record InvoiceFromCalculationsRequest(
     int[] CalculationIds,
     bool Detailed,
     int DueDays,
     string? PaymentMethod,
-    string? InvoiceNumberPrefix);
+    string? InvoiceNumberPrefix,
+    int? NextNumber = null);
 
 public record DocumentLineWriteDto(
     int? SourceCalculationId,

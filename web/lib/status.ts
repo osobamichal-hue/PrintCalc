@@ -21,6 +21,12 @@ export const INVOICE_STATUS: Record<string, string> = {
   Cancelled: "Zrušeno",
 };
 
+export function isFinishedDocument(kind: "quote" | "order" | "invoice", status: string) {
+  if (kind === "quote") return status === "Sent" || status === "Accepted" || status === "Rejected";
+  if (kind === "order") return status === "Completed" || status === "Cancelled";
+  return status === "Issued" || status === "Paid" || status === "Overdue" || status === "Cancelled";
+}
+
 export function statusChipClass(status: string) {
   if (status === "Paid" || status === "Accepted" || status === "Completed") {
     return "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300";
